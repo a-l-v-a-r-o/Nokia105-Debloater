@@ -44,6 +44,29 @@ class MenuTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 patch(image, {33})
 
+    def test_spanish_commands(self):
+        root = Path(__file__).resolve().parents[1]
+
+        def run(script, *args):
+            return subprocess.run([sys.executable, root / script, *args],
+                                  capture_output=True, text=True)
+
+        for script in ("ocultar.py", "inspeccionar.py"):
+            help_text = run(script, "--ayuda")
+            self.assertEqual(help_text.returncode, 0)
+            self.assertIn("Opciones:", help_text.stdout)
+            self.assertIn("Faltan argumentos:", run(script).stderr)
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "original.bin"
+            target = Path(folder) / "salida.bin"
+            source.write_bytes(sample())
+            result = run("ocultar.py", source, "--ocultar", "33", "--salida", target)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(target.read_bytes(), patch(sample(), {33}))
+            self.assertNotIn("Racing Attack", run("ocultar.py", target, "--listar").stdout)
+            self.assertIn("Snake", run("inspeccionar.py", target).stdout)
+            self.assertEqual(source.read_bytes(), sample())
+
     def test_cli(self):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "test.bin"

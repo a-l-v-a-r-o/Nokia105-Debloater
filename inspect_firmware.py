@@ -49,9 +49,32 @@ def inspect(image):
     return [GAMES[item] for item in visible_ids(image) if item in GAMES]
 
 
+class Argumentos(argparse.ArgumentParser):
+    def __init__(self, description):
+        super().__init__(description=description, add_help=False, allow_abbrev=False)
+        self.add_argument("-h", "--ayuda", "--help", action="help",
+                          help="Muestra esta ayuda y termina")
+        self.add_argument("firmware", type=Path, help="Copia completa de 4 MiB")
+
+    def format_usage(self):
+        return super().format_usage().replace("usage: ", "Uso: ", 1)
+
+    def format_help(self):
+        return (super().format_help().replace("usage: ", "Uso: ", 1)
+                .replace("positional arguments:", "Argumentos:")
+                .replace("options:", "Opciones:"))
+
+    def error(self, message):
+        message = (message.replace("the following arguments are required:", "Faltan argumentos:")
+                   .replace("unrecognized arguments:", "Argumentos desconocidos:")
+                   .replace("expected one argument", "se necesita un valor")
+                   .replace("argument ", "argumento ")
+                   .replace("ignored explicit argument", "valor no admitido"))
+        super().error(message)
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Inspecciona una copia local del Nokia 105.")
-    parser.add_argument("firmware", type=Path)
+    parser = Argumentos("Inspecciona una copia local del Nokia 105.")
     parser.add_argument("--copia", type=Path, help="Guarda una copia verificada en un archivo nuevo")
     args = parser.parse_args()
     try:

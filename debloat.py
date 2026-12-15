@@ -1,10 +1,9 @@
 """Oculta aplicaciones del menú de una copia local del Nokia 105 TA-1684."""
 
-import argparse
 import struct
 from pathlib import Path
 
-from inspect_firmware import FLASH_SIZE, GAMES, read_record, visible_ids
+from inspect_firmware import Argumentos, FLASH_SIZE, GAMES, read_record, visible_ids
 
 APPS = {
     1: "Registro de llamadas",
@@ -63,9 +62,8 @@ def patch(image, hidden):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("firmware", type=Path, help="Copia completa de 4 MiB")
-    parser.add_argument("-o", "--salida", type=Path, help="Archivo nuevo de destino")
+    parser = Argumentos(__doc__)
+    parser.add_argument("-s", "--salida", "-o", type=Path, help="Archivo nuevo de destino")
     parser.add_argument("--listar", action="store_true", help="Mostrar la lista sin escribir")
     parser.add_argument("--ocultar", help="IDs de la lista separados por comas, sin diálogo")
     args = parser.parse_args()

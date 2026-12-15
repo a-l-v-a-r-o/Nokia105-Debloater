@@ -9,9 +9,9 @@ la descarga de firmware, los controladores, USB y la escritura en el teléfono.
 
 ## Recorrido del código
 
-- `python debloat.py --help` muestra el contrato de la CLI. Empieza con
-  `python debloat.py copia.bin --listar`. Para automatizar una prueba usa
-  `--ocultar` con IDs conocidos de esa copia y `-o` con una ruta nueva.
+- `python ocultar.py --ayuda` muestra el contrato de la CLI. Empieza con
+  `python ocultar.py copia.bin --listar`. Para automatizar una prueba usa
+  `--ocultar` con IDs conocidos de esa copia y `--salida` con una ruta nueva.
   Vuelve a listar el resultado y comprueba el orden de las entradas restantes.
 - `inspect_firmware.py` valida modelo, versión, registros y cuadrícula.
   Conserva su interfaz de inspección de solo lectura.

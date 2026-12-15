@@ -59,7 +59,7 @@ sequence. Check WinUSB and the cable. Keep incomplete files separate.
 
 Disconnect and keep the phone off. Save a private copy of the original.
 [Choose apps in the editor](../README.md#choose-apps-and-save-the-edited-firmware)
-and use `-o .\out\edited.bin`. Check the resulting list before continuing.
+and use `--salida .\out\edited.bin`. Check the resulting list before continuing.
 
 ## 4. Write the menu and verify it
 
@@ -85,9 +85,9 @@ full readback. Do not run this command on another model.
     $edited = '.\out\edited.bin'
     $readback = '.\out\readback.bin'
     if (Test-Path $readback) { throw 'Move the previous readback first.' }
-    python .\debloat.py $original --listar
+    python .\ocultar.py $original --listar
     if ($LASTEXITCODE -ne 0) { throw 'Invalid original.' }
-    python .\debloat.py $edited --listar
+    python .\ocultar.py $edited --listar
     if ($LASTEXITCODE -ne 0) { throw 'Invalid edit.' }
     $targetHash = (Get-FileHash $edited).Hash
     if ((Read-Host 'Check both menus. Type WRITE to continue') -cne 'WRITE') { return }
