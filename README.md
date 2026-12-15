@@ -13,7 +13,7 @@ El procedimiento se ha probado en una unidad del **Nokia 105 (2024), modelo TA-1
 ## Qué podrás hacer
 
 - Crear una copia de seguridad local antes de aplicar cambios.
-- Elegir qué juegos ocultar del menú. Snake se conservará por defecto.
+- Elegir qué juegos ocultar del menú.
 - Verificar los cambios después de escribirlos en el teléfono.
 
 ## Legal
