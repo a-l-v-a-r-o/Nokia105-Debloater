@@ -15,7 +15,8 @@ for Windows drivers, the boot key and both transfer commands.
    No Python packages are required.
 2. [Download the build_simple ZIP](https://github.com/a-l-v-a-r-o/Nokia105-Debloater/archive/refs/heads/build_simple.zip)
    and extract it to a local folder. Open the folder containing `debloat.py`
-   in File Explorer, type `powershell` in the address bar and press Enter.
+   in File Explorer.
+   Open `powershell` in the same folder.
 3. Run these commands. Run all commands from this folder.
 
 ```powershell
@@ -23,9 +24,9 @@ python --version
 python .\debloat.py --help
 New-Item -ItemType Directory -Force backups, out, tools
 ```
-
+## DUMPING
 If you have a complete dump from your phone, place it in
-`backups\original.bin`. Otherwise, follow [steps 1 to 3](docs/DUMPING.md)
+`backups\original.bin`. Otherwise, follow [steps 1 to 3](docs/DUMPING.md) of the [Dumping guide](docs/DUMPING.md)
 to create it. Keep a second copy somewhere private. Never publish dumps,
 which may contain messages, contacts and device identifiers.
 
@@ -75,16 +76,15 @@ Follow [step 4 of the transfer guide](docs/DUMPING.md#4-write-the-menu-and-verif
 with the same phone and the fresh backup used for this edit. The command
 reads the result back to `out\readback.bin` for comparison with `out\edited.bin`.
 
-On one TA-1684, the owner confirmed that Snake remained visible and the
-six other games disappeared. The current editor reproduces that image
+On one TA-1684, the owner confirmed that the preinstalled games disappeared. The current editor reproduces that image
 byte for byte with `--ocultar 29,30,31,32,33,34`.
 
 ## Development
 
 See [AGENTS.md](AGENTS.md) for the code layout and tests. The workflow
 draws on [nokia105-emu's dumping guide](https://github.com/rohit746/nokia105-emu/blob/main/docs/DUMPING.md).
-That emulator targets a different Nokia 105 variant.
+That repositorie targets a different Nokia 105 variant but it still works for the one described here.
 
 ## Legal
 
-This project contains no firmware or code from Nokia, HMD Global or UNISOC. It was written by observing how the phone's firmware uses its hardware. Nokia is a trademark of Nokia Corporation; this project is not affiliated with or endorsed by Nokia, HMD Global or UNISOC.
+This project contAins no firmware or code from Nokia, HMD Global or UNISOC. It was written by observing how the phone behaves. Nokia is a trademark of Nokia Corporation; this project is not affiliated with or endorsed by Nokia, HMD Global or UNISOC.
