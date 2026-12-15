@@ -23,7 +23,7 @@ def read_record(image, offset, tag, size):
     return image[offset + 8 : offset + 8 + size]
 
 
-def inspect(image):
+def visible_ids(image):
     if len(image) != FLASH_SIZE:
         raise ValueError("Se esperaba una copia completa de 4 MiB")
     if image[0x3D8664:0x3D866B] != b"TA-1684" or b"21.04.17.00\0" not in image[0x3D866B:0x3D8690]:
@@ -42,7 +42,11 @@ def inspect(image):
         or any(entry != (0, 0) for entry in grid[count:])
     ):
         raise ValueError("Las tablas de orden y cuadrícula no coinciden")
-    return [GAMES[item] for item in visible if item in GAMES]
+    return visible
+
+
+def inspect(image):
+    return [GAMES[item] for item in visible_ids(image) if item in GAMES]
 
 
 def main():
