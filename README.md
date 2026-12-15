@@ -16,13 +16,28 @@ for Windows drivers, the boot key and both transfer commands.
 2. [Download the build_simple ZIP](https://github.com/a-l-v-a-r-o/Nokia105-Debloater/archive/refs/heads/build_simple.zip)
    and extract it to a local folder. Open the folder containing `debloat.py`
    in File Explorer.
-   Open `powershell` in the same folder.
-3. Run these commands from that folder.
+   Open **Command Prompt (CMD)** or **PowerShell** in the same folder.
+3. Run these checks in either terminal. All Python examples below work in both.
 
-```powershell
+```console
 python --version
 python .\debloat.py --help
 python .\inspect_firmware.py --help
+```
+
+Create the folders once using the commands for your terminal.
+
+**CMD**
+
+```bat
+if not exist backups mkdir backups
+if not exist out mkdir out
+if not exist tools mkdir tools
+```
+
+**PowerShell**
+
+```powershell
 New-Item -ItemType Directory -Force backups, out, tools
 ```
 
@@ -35,11 +50,11 @@ which may contain messages, contacts and device identifiers.
 
 ## Choose apps and save the edited firmware
 
-Menu labels and interactive prompts are in Spanish.
+Menu labels and interactive prompts are in English and Spanish.
 
 ### 1. List the apps on your phone
 
-```powershell
+```console
 python .\debloat.py .\backups\original.bin --list
 ```
 
@@ -52,7 +67,7 @@ Hiding `Ajustes` removes Settings from the menu.
 
 **Interactive mode** lets you review the selection before saving.
 
-```powershell
+```console
 python .\debloat.py .\backups\original.bin --output .\out\edited.bin
 ```
 
@@ -64,7 +79,7 @@ At `¿Guardar? [s/N]`, type **s** and press Enter to save.
 It saves immediately. Replace the example IDs
 with the ones you chose in step 1.
 
-```powershell
+```console
 python .\debloat.py .\backups\original.bin --hide 33,30 --output .\out\edited.bin
 ```
 
@@ -75,7 +90,7 @@ original and choose a new output name.
 
 ### 3. Check the saved menu
 
-```powershell
+```console
 python .\debloat.py .\out\edited.bin --list
 ```
 
@@ -86,7 +101,7 @@ The remaining apps should still appear in the same order.
 
 To save a verified copy of your original dump, run the following command.
 
-```powershell
+```console
 python .\inspect_firmware.py .\backups\original.bin --backup .\backups\copy.bin
 ```
 

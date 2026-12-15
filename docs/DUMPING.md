@@ -2,7 +2,7 @@
 
 For **Nokia 105 TA-1684, firmware 21.04.17.00**, on 64-bit Windows.
 Check the model under the battery. Start in the [project folder](../README.md#getting-started)
-with PowerShell. Use a charged battery and a USB data cable.
+with CMD or PowerShell. Use a charged battery and a USB data cable.
 
 The [nokia105-emu guide](https://github.com/rohit746/nokia105-emu/blob/main/docs/DUMPING.md)
 describes the TA-1423. We use the same flash read command. The menu editor
@@ -14,6 +14,14 @@ From [Spreadtrum Flash 1.20260403](https://github.com/ilyakurdyukov/spreadtrum_f
 download **spd_dump64.zip** and **nor_fdl1.bin** from the same release.
 Extract the ZIP into `tools` and place the loader there too. No installer
 is needed. Check that the files are directly inside `tools`:
+
+**CMD**
+
+```bat
+dir .\tools\spd_dump.exe .\tools\libusb-1.0.dll .\tools\nor_fdl1.bin
+```
+
+**PowerShell**
 
 ```powershell
 Get-Item .\tools\spd_dump.exe, .\tools\libusb-1.0.dll, .\tools\nor_fdl1.bin
@@ -40,6 +48,17 @@ SC6531E. The T117 loader is for a different chipset.
 
 ## 3. Read the flash
 
+**Starting from CMD?** Run this once in your project folder to open Windows
+PowerShell in the same window and directory. Both USB blocks use PowerShell
+for file checks and error handling. Skip this if you already see a `PS` prompt.
+
+```bat
+powershell.exe -NoProfile
+```
+
+Stay in PowerShell through step 4. Type `exit` afterwards to return to CMD.
+You can run the Python editor in either shell.
+
 Start with the phone unplugged. Use a new backup filename if one already
 exists. Run the command first, then connect while holding **\*** as above.
 Release the key when the transfer starts. Wait for the command to finish.
@@ -59,7 +78,7 @@ sequence. Check WinUSB and the cable. Keep incomplete files separate.
 
 Disconnect and keep the phone off. Save a private copy of the original.
 [Choose apps in the editor](../README.md#choose-apps-and-save-the-edited-firmware)
-and use `--salida .\out\edited.bin`. Check the resulting list before continuing.
+and use `--output .\out\edited.bin`. Check the resulting list before continuing.
 
 ## 4. Write the menu and verify it
 
@@ -74,7 +93,7 @@ takes a destination address, source file offset, length and filename for
 (4 KiB each). The original hardware test verified these sectors using a
 Python prototype. The exact command below was not part of that test.
 
-With the phone disconnected, run the whole block. Connect while holding
+With the phone disconnected, run the whole block in PowerShell. Connect while holding
 **\*** when the tool starts waiting. Keep the cable connected through the
 full readback. Do not run this command on another model.
 
@@ -85,9 +104,9 @@ full readback. Do not run this command on another model.
     $edited = '.\out\edited.bin'
     $readback = '.\out\readback.bin'
     if (Test-Path $readback) { throw 'Move the previous readback first.' }
-    python .\ocultar.py $original --listar
+    python .\debloat.py $original --list
     if ($LASTEXITCODE -ne 0) { throw 'Invalid original.' }
-    python .\ocultar.py $edited --listar
+    python .\debloat.py $edited --list
     if ($LASTEXITCODE -ne 0) { throw 'Invalid edit.' }
     $targetHash = (Get-FileHash $edited).Hash
     if ((Read-Host 'Check both menus. Type WRITE to continue') -cne 'WRITE') { return }
