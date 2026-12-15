@@ -54,6 +54,11 @@ SC6531E. The T117 loader is for a different chipset.
 
 ## 3. Read the flash
 
+> [!IMPORTANT]
+> Always dump to `backups\current.bin`. Before a new session, archive the
+> previous `current.bin` and `out\edited.bin` together. Keep the first
+> unmodified `backups\original.bin` in place, even months later.
+
 **Starting from CMD?** Run this once in your project folder to open Windows
 PowerShell in the same window and directory. The dump and fallback commands use PowerShell
 for file checks and error handling. Skip this if you already see a `PS` prompt.
@@ -90,12 +95,13 @@ if you already have the original. Never replace it with a shortened menu.
 python .\inspect_firmware.py .\backups\current.bin --backup .\backups\original.bin
 ```
 
-For later edits, archive the previous `current.bin` and `out\edited.bin`
-before taking another dump. Keep the original in place.
-
 [Choose apps in the editor](../README.md#choose-apps-and-save-the-edited-firmware)
-using `current.bin` with `--original .\backups\original.bin`. Check the resulting
-list before continuing.
+using the fresh dump first and the permanent backup after `--original`.
+Check the resulting list before continuing.
+
+```console
+python .\debloat.py .\backups\current.bin --original .\backups\original.bin
+```
 
 ## 4. Write the menu and verify it
 
@@ -121,6 +127,10 @@ The writer verifies all three files in `tools` against their expected
 SHA-256 hashes. If a check fails, verify the versions and paths above.
 
 ### Apply the edit with flash.py
+
+Use the **same fresh dump** you just edited as the first argument and the
+**new output from this session** as the second. Keep `original.bin` out of
+this command, even when restoring apps with the universal editor.
 
 1. Unplug the powered-off phone, remove the battery for ten seconds and
    reinsert it. Leave the phone off.

@@ -56,6 +56,11 @@ messages and device identifiers.
 
 ## Get your firmware
 
+> [!IMPORTANT]
+> **Keep the first unmodified `original.bin` permanently.** Save a second
+> copy somewhere private. The tools use the paths you supply and cannot
+> identify the first backup by date. Never replace it with a later dump.
+
 Follow [steps 1 to 3 of the dumping guide](docs/DUMPING.md). On your first
 run, save the unmodified dump as `backups\current.bin` and make a verified
 copy **once**, before editing:
@@ -73,6 +78,10 @@ apps cannot tell you which entries were originally present.
 
 The English interface is the default. Add `--lang es` for Spanish.
 Use both files from the same phone and firmware version.
+
+Even months later, put today's dump **first** and the first unmodified
+backup **after `--original`**. The editor takes current data from
+`current.bin` and uses `original.bin` to recover the full app list and order.
 
 ```console
 python .\debloat.py .\backups\current.bin --original .\backups\original.bin
