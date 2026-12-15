@@ -221,3 +221,29 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Firmware, datos del dispositivo y herramientas locales
+*.bin
+*.img
+*.rom
+*.pac
+*.dump
+*.partial
+*.exe
+*.dll
+*.zip
+backups/
+respaldo-*/
+analisis/
+prueba-emu/
+dump/
+state/
+out/
+frames/
+logs/
+*.log
+*.wav
+vendor/
+emu_lib/
+nokia105-emu/
+spd_dump_gui/
