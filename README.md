@@ -5,16 +5,16 @@ The editor reads the menu order from your own 4 MiB flash dump and saves
 a new image. Hidden apps stay installed. No firmware is included.
 
 The editor works entirely offline. Use [spd_dump](https://github.com/ilyakurdyukov/spreadtrum_flash)
-for USB transfers. See [Dumping and writing firmware](docs/DUMPING.md)
+for backups and `flash.py` to write the edited menu. See [Dumping and writing firmware](docs/DUMPING.md)
 for Windows drivers, the boot key and both transfer commands.
 
 ## Getting started
 
 1. Install [Python for Windows](https://www.python.org/downloads/windows/)
    (3.11 or later). Make sure the `python` command works in a new terminal.
-   No Python packages are required.
-2. [Download the build_simple ZIP](https://github.com/a-l-v-a-r-o/Nokia105-Debloater/archive/refs/heads/build_simple.zip)
-   and extract it to a local folder. Open the folder containing `debloat.py`
+   The offline editor needs no extra packages. The USB writer requires PyUSB.
+2. Select the `build_simple_trasnfer` branch on GitHub, choose **Code → Download ZIP**
+   and extract it to a local folder. Open the folder containing `debloat.py` and `flash.py`
    in File Explorer.
    Open **Command Prompt (CMD)** or **PowerShell** in the same folder.
 3. Run these checks in either terminal. All Python examples below work in both.
@@ -52,7 +52,7 @@ firmware in `out`**. Each complete image is **4 MiB (4,194,304 bytes)**.
 | `backups\original.bin` | `spd_dump` reads the original firmware from your phone. Keep this file unchanged. |
 | `out\edited.bin` | The editor saves your changes here when you use `--output .\out\edited.bin`. This is the file the write guide uses. |
 | `backups\original-mod.bin` | If you omit `--output`, the editor saves this file beside `original.bin` instead. |
-| `out\readback.bin` | After writing, `spd_dump` reads the phone again so the guide can verify the result. |
+| `out\readback.bin` | Only the optional direct `spd_dump` method saves this file. `flash.py` verifies in memory. |
 
 If you saved the edit without `--output`, copy that edited file to
 `out\edited.bin` before following the write guide. If a file already
@@ -136,12 +136,15 @@ python .\inspect_firmware.py .\backups\original.bin --backup .\backups\copy.bin
 Follow [step 4 of the transfer guide](docs/DUMPING.md#4-write-the-menu-and-verify-it)
 with the same phone and the fresh backup used for this edit.
 
-**Enter download mode again to write the firmware.** Leave the phone off
-and unplugged while you start the PowerShell command. After you confirm
-with `WRITE` and `spd_dump` starts waiting, hold the asterisk key (`*`)
-while connecting the USB cable. Release the key when the transfer starts.
-Keep the cable connected until the command finishes comparing
-`out\readback.bin` with `out\edited.bin`.
+After installing the writer dependencies in step 4, run:
+
+```console
+python .\flash.py .\backups\original.bin .\out\edited.bin
+```
+
+Keep the phone off and disconnected until you confirm with `WRITE`.
+When prompted, hold the asterisk key (`*`) while connecting USB. Release
+it when reading begins. Wait for verification to finish before unplugging.
 
 On one TA-1684, the owner confirmed that six games disappeared and Snake remained visible. The current editor reproduces that image
 byte for byte with `--hide 29,30,31,32,33,34`.
