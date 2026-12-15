@@ -41,6 +41,23 @@ if not exist tools mkdir tools
 New-Item -ItemType Directory -Force backups, out, tools
 ```
 
+## Where to find your firmware files
+
+Open the folder containing `debloat.py` in File Explorer. The commands in
+this guide save the **original phone dump in `backups`** and the **edited
+firmware in `out`**. Each complete image is **4 MiB (4,194,304 bytes)**.
+
+| File in the project folder | What creates it |
+| --- | --- |
+| `backups\original.bin` | `spd_dump` reads the original firmware from your phone. Keep this file unchanged. |
+| `out\edited.bin` | The editor saves your changes here when you use `--output .\out\edited.bin`. This is the file the write guide uses. |
+| `backups\original-mod.bin` | If you omit `--output`, the editor saves this file beside `original.bin` instead. |
+| `out\readback.bin` | After writing, `spd_dump` reads the phone again so the guide can verify the result. |
+
+If you saved the edit without `--output`, copy that edited file to
+`out\edited.bin` before following the write guide. If a file already
+exists there, move it aside first to avoid using an older edit.
+
 ## Get your firmware
 
 If you have a complete dump from your phone, place it in
