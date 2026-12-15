@@ -85,6 +85,9 @@ sequence. Check WinUSB and the cable. Keep incomplete files separate.
 Disconnect and keep the phone off. Leave `backups\current.bin` in place.
 [Choose the apps to hide](../README.md#choose-apps-and-save-the-edited-firmware).
 The editor saves `out\edited.bin` by default for this input path.
+When you save another edit, the previous image is archived automatically
+as `out\previous-edited-YYYYMMDD-HHMMSS-ffffff.bin`. Use the new
+`out\edited.bin` for step 4.
 
 ## 4. Write the menu and verify it
 

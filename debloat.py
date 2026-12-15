@@ -1,7 +1,9 @@
 """Oculta aplicaciones del menú de una copia local del Nokia 105 TA-1684."""
 
 import struct
+from datetime import datetime
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from inspect_firmware import Argumentos, FirmwareError, FLASH_SIZE, GAMES, read_record, visible_ids
 
@@ -125,6 +127,39 @@ def read_image(path):
         return stream.read(FLASH_SIZE + 1)
 
 
+def save_image(target, data, inputs):
+    if target.name == "edited.bin" and target.is_file() and not target.is_symlink():
+        if any(path and target.samefile(path) for path in inputs):
+            raise FirmwareError("Output cannot replace an input.", "La salida no puede sustituir una entrada.")
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        archive = target.with_name(f"previous-edited-{stamp}.bin")
+        # Verify the new file before touching the previous edit.
+        with NamedTemporaryFile(dir=target.parent, suffix=".bin", delete=False) as temp:
+            staged = Path(temp.name)
+        try:
+            staged.write_bytes(data)
+            if staged.read_bytes() != data:
+                raise FirmwareError("File verification failed", "La verificación del archivo ha fallado")
+            write_new(archive, target.read_bytes())
+            staged.replace(target)
+        finally:
+            staged.unlink(missing_ok=True)
+        return archive
+    write_new(target, data)
+
+
+def write_new(target, data):
+    output = target.open("xb")
+    try:
+        with output:
+            output.write(data)
+        if target.read_bytes() != data:
+            raise FirmwareError("File verification failed", "La verificación del archivo ha fallado")
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+
+
 def main(default_language="en"):
     parser = Argumentos("Hide or restore apps in a local Nokia 105 TA-1684 firmware dump.",
                         "Oculta o restaura aplicaciones en una copia local del Nokia 105 TA-1684.", default_language)
@@ -137,8 +172,8 @@ def main(default_language="en"):
                         help=t("Restore only if the original menu has more entries",
                                "Restaura solo si el menú original tiene más entradas"))
     parser.add_argument("-o", "--output", "-s", "--salida", dest="salida", type=Path,
-                        metavar=t("FILE", "ARCHIVO"), help=t("Output (backups/current.bin defaults to out/edited.bin)",
-                                                           "Salida (backups/current.bin genera out/edited.bin)"))
+                        metavar=t("FILE", "ARCHIVO"), help=t("Output (existing edited.bin is archived with a timestamp)",
+                                                           "Salida (se archiva el edited.bin anterior con fecha y hora)"))
     parser.add_argument("--list", "--listar", dest="listar", action="store_true",
                         help=t("List apps without writing", "Mostrar sin escribir"))
     parser.add_argument("--hide", "--ocultar", dest="ocultar", metavar="IDs",
@@ -236,15 +271,9 @@ def main(default_language="en"):
             return
         if (standard or args.restore or args.original) and not args.salida:
             target.parent.mkdir(exist_ok=True)
-        output = target.open("xb")
-        try:
-            with output:
-                output.write(modified)
-            if target.read_bytes() != modified:
-                raise FirmwareError("File verification failed", "La verificación del archivo ha fallado")
-        except BaseException:
-            target.unlink(missing_ok=True)
-            raise
+        archive = save_image(target, modified, (source, args.original, args.restore))
+        if archive:
+            print(t("Previous edit archived:", "Edición anterior archivada:"), archive)
         print(t("File saved and verified.", "Archivo guardado y verificado."))
     except (EOFError, KeyboardInterrupt):
         parser.exit(1, t("\nCancelled\n", "\nOperación cancelada\n"))

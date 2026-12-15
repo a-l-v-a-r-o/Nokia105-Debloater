@@ -83,7 +83,9 @@ python .\debloat.py .\backups\current.bin --hide 29,30,31,32,33,34
 ```
 
 The commands above create **`out\edited.bin`** and leave the input untouched.
-Move an older output aside before starting another edit. Verify the result:
+If `edited.bin` already exists, the editor automatically saves the previous
+version in the same folder as `previous-edited-YYYYMMDD-HHMMSS-ffffff.bin`.
+Cancelling leaves the previous file untouched. Verify the new result:
 
 ```console
 python .\debloat.py .\out\edited.bin --list
