@@ -81,8 +81,10 @@ MENU_RECORDS = tuple(slice(offset, offset + 8 + size) for offset, size in (
 def missing_apps(original, edited):
     active, _ = menus(original)
     remaining, _ = menus(edited)
+    if len(active) <= len(remaining):
+        return ()
     missing = tuple(item for item in active if item not in remaining)
-    expected = patch(original, set(missing)) if missing else original
+    expected = patch(original, set(missing))
     if any(expected[record] != edited[record] for record in MENU_RECORDS):
         raise FirmwareError("The edited menu does not match this original.",
                             "El menú editado no corresponde a este original.")
@@ -90,20 +92,22 @@ def missing_apps(original, edited):
 
 
 def edit_apps(original, current, hide, show):
+    if not show:
+        return patch(current, hide)
     missing = set(missing_apps(original, current))
     visible, _ = menus(current)
     if not show <= missing:
         raise FirmwareError("Select only missing apps to show.", "Selecciona solo aplicaciones ausentes.")
     if not hide <= (set(visible) & APPS.keys()):
         raise FirmwareError("Only visible, known apps can be hidden.", "Solo puedes ocultar apps visibles conocidas.")
-    if not hide and not show:
-        raise FirmwareError("No apps selected.", "No se han seleccionado aplicaciones.")
     hidden = (missing - show) | hide
     reference = patch(original, hidden) if hidden else original
     return encode_menu(current, *menus(reference))
 
 
 def restore_apps(original, edited, selected):
+    if not selected:
+        raise FirmwareError("No apps selected.", "No se han seleccionado aplicaciones.")
     return edit_apps(original, edited, set(), selected)
 
 
@@ -130,7 +134,8 @@ def main(default_language="en"):
                         help=t("Use the original menu to toggle visibility in the current dump",
                                "Usa el menú original para cambiar la visibilidad en la copia actual"))
     parser.add_argument("--restore-all", "--restaurar-todo", action="store_true",
-                        help=t("Show all original apps without prompting", "Recupera todas las apps sin preguntar"))
+                        help=t("Restore only if the original menu has more entries",
+                               "Restaura solo si el menú original tiene más entradas"))
     parser.add_argument("-o", "--output", "-s", "--salida", dest="salida", type=Path,
                         metavar=t("FILE", "ARCHIVO"), help=t("New output file", "Archivo nuevo de destino"))
     parser.add_argument("--list", "--listar", dest="listar", action="store_true",
@@ -163,7 +168,13 @@ def main(default_language="en"):
         if args.original:
             original = read_image(args.original)
             missing = set(missing_apps(original, image))
-            active, _ = menus(original)
+            reference, _ = menus(original)
+            current, _ = menus(image)
+            print(t("Original", "Original"), len(reference), "|", t("Current", "Actual"), len(current))
+            if not missing:
+                print(t("The original has no more visible apps than the current dump. Restoration disabled.",
+                        "El original no tiene más apps visibles que la copia actual. Restauración desactivada."))
+            active = reference if missing else current
             print(t("[x] visible  [ ] hidden", "[x] visible  [ ] oculta"))
         elif args.restore:
             edited = read_image(args.restore)

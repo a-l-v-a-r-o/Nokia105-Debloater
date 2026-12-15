@@ -119,8 +119,28 @@ class MenuTests(unittest.TestCase):
             self.assertEqual((root / "current.bin").read_bytes(), current)
             self.assertEqual((root / "original.bin").read_bytes(), original)
             # A restored app in the wrong position contradicts the reference.
-            (root / "current.bin").write_bytes(sample((10, 28, 33, 1)))
+            (root / "current.bin").write_bytes(patch(sample((10, 28, 33, 1)), {33}))
             self.assertNotEqual(run("--list").returncode, 0)
+
+    def test_shorter_or_equal_reference_never_restores(self):
+        script = Path(__file__).resolve().parents[1] / "debloat.py"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            current = patch(sample(), {28})
+            (root / "current.bin").write_bytes(current)
+            for hidden in ({33}, {33, 28}):
+                (root / "reference.bin").write_bytes(patch(sample(), hidden))
+                command = [sys.executable, script, "current.bin", "--original", "reference.bin"]
+                result = subprocess.run(command + ["--restore-all"], cwd=root, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(b"No apps to restore", result.stdout)
+                self.assertFalse((root / "out/edited.bin").exists())
+                result = subprocess.run(command + ["--show", "28"], cwd=root, capture_output=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((root / "out/edited.bin").exists())
+            result = subprocess.run(command + ["--hide", "33"], cwd=root, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((root / "out/edited.bin").read_bytes(), patch(current, {33}))
 
     def test_selective_restore(self):
         with tempfile.TemporaryDirectory() as folder:

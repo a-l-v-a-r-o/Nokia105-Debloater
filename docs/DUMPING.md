@@ -54,11 +54,6 @@ SC6531E. The T117 loader is for a different chipset.
 
 ## 3. Read the flash
 
-> [!IMPORTANT]
-> Always dump to `backups\current.bin`. Before a new session, archive the
-> previous `current.bin` and `out\edited.bin` together. Keep the first
-> unmodified `backups\original.bin` in place, even months later.
-
 **Starting from CMD?** Run this once in your project folder to open Windows
 PowerShell in the same window and directory. The dump and fallback commands use PowerShell
 for file checks and error handling. Skip this if you already see a `PS` prompt.
@@ -87,21 +82,9 @@ Release the key when the transfer starts. Wait for the command to finish.
 If you see `ver expected`, unplug, reseat the battery and repeat the boot
 sequence. Check WinUSB and the cable. Keep incomplete files separate.
 
-Disconnect and keep the phone off. On the first unmodified dump only,
-make a verified reference copy using the command below. Skip this command
-if you already have the original. Never replace it with a shortened menu.
-
-```console
-python .\inspect_firmware.py .\backups\current.bin --backup .\backups\original.bin
-```
-
-[Choose apps in the editor](../README.md#choose-apps-and-save-the-edited-firmware)
-using the fresh dump first and the permanent backup after `--original`.
-Check the resulting list before continuing.
-
-```console
-python .\debloat.py .\backups\current.bin --original .\backups\original.bin
-```
+Disconnect and keep the phone off. Keep a private copy of the first
+unmodified dump as `backups\original.bin`. [Choose the apps to hide](../README.md#choose-apps-and-save-the-edited-firmware)
+and save the result to `out\edited.bin`.
 
 ## 4. Write the menu and verify it
 
@@ -128,10 +111,6 @@ SHA-256 hashes. If a check fails, verify the versions and paths above.
 
 ### Apply the edit with flash.py
 
-Use the **same fresh dump** you just edited as the first argument and the
-**new output from this session** as the second. Keep `original.bin` out of
-this command, even when restoring apps with the universal editor.
-
 1. Unplug the powered-off phone, remove the battery for ten seconds and
    reinsert it. Leave the phone off.
 2. Run the command below in CMD or PowerShell. Review the apps to hide and restore.
@@ -144,13 +123,7 @@ this command, even when restoring apps with the universal editor.
 python .\flash.py .\backups\current.bin .\out\edited.bin
 ```
 
-Use the same command for every session, including mixed changes and
-`--restore-all`. The editor uses the original backup to position returning
-apps. The writer only receives the current and edited images, so it cannot
-independently verify the original positions of previously hidden apps.
-It checks the order of unchanged entries, checksum adjustments and all
-bytes outside the four menu records. It checks the chip ID and reads
-the phone twice. If both reads
+The writer checks the chip ID and reads the phone twice. If both reads
 already match the edited image, it skips writing. Otherwise both must match
 the fresh current dump. The writer verifies each changed 4 KiB menu sector
 immediately after writing, then compares all 4 MiB in memory.
@@ -215,45 +188,20 @@ After successful verification, unplug, reseat the battery and check the menu
 on the phone. If a write fails, preserve the original, readback and terminal
 output. Do not retry blindly or erase the flash.
 
-## 5. Restore the original menu
+## 5. Optional: restore hidden apps
 
-For the universal editor, use `--restore-all` with a fresh current dump,
-then apply `out\edited.bin` using step 4. For a partial restore, use
-`--show` or the interactive menu and follow the same write procedure.
-
-### Previous workflow with the original edit pair
-
-
-Use this to undo a successful edit on the same TA-1684, even after booting
-and using it. Keep the **original backup first** and the **exact edited file
-you wrote second**. Do not swap them or replace either with a later dump.
-If you take a fresh backup for safekeeping, use a different filename.
-
-1. Use the same dependencies as step 4. Turn the phone off, unplug it,
-   remove the battery for ten seconds and reinsert it. Leave it off.
-2. With the phone disconnected, run the command below in CMD or PowerShell.
-   Review the apps to restore. Type `RESTORE` and press Enter to confirm.
-   Any other response cancels before USB access.
-3. When prompted, hold `*` and plug in the phone within 60 seconds. Keep
-   holding the key until the flash reads start.
-4. Wait for verification to finish and the command to exit. After success,
-   unplug, reseat the battery and check the menu on the phone.
+Here `current.bin` is a fresh dump of the **already edited phone**.
+`original.bin` is the backup from before you hid any apps. For example,
+19 original entries and 13 current entries give you 6 apps to restore.
+The editor compares visible menu counts. It only offers missing apps
+when the original list is longer and the menu records match the expected
+edit. If the original is shorter or equal, `--restore-all` writes nothing.
 
 ```console
-python .\flash.py --restore .\backups\original.bin .\out\edited.bin
+python .\debloat.py .\backups\current.bin --original .\backups\original.bin --restore-all
 ```
 
-The writer validates the file pair and reads the entire phone twice. If both
-menu sectors already match the original, it writes nothing. Otherwise both
-must match the saved edit byte for byte. It restores only those two 4 KiB
-sectors, verifies each one and checks all 4 MiB against the live image with
-the original menu restored. Other sectors retain their current contents.
-
-> [!WARNING]
-> If either menu sector has changed unexpectedly or a previous write was
-> interrupted, stop. Keep both files and the terminal output. Do not use
-> the direct write fallback to force a restore. This is a menu undo feature,
-> not a full firmware recovery tool.
-
-Restore has been tested with a simulated phone and a post-boot dump from
-one TA-1684. Physical restoration remains unverified.
+For individual apps, replace `--restore-all` with `--show 29,30` using
+the missing IDs you want. Check the newly generated `out\edited.bin`
+and follow step 4. Never flash an old output after a skipped restoration.
+Restoration has been tested with simulated hardware only.
