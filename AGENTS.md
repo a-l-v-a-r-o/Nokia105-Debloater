@@ -4,8 +4,8 @@
 
 Lee README.md y ejecuta `git status --short --branch`. Respeta los cambios
 locales. Trabaja en una mejora por vez y define cómo comprobarla.
-Mantén `debloat.py` limitado a archivos locales. La descarga de firmware y
-los controladores son externos. Aísla el acceso USB en `flash_firmware.py`.
+La versión simple solo transforma archivos locales. Mantén fuera del flujo
+la descarga de firmware, los controladores, USB y la escritura en el teléfono.
 
 ## Recorrido del código
 
@@ -21,11 +21,6 @@ los controladores son externos. Aísla el acceso USB en `flash_firmware.py`.
   Filtra cada lista por separado y actualiza la suma de cada registro.
 - `tests/test_debloat.py` construye imágenes sintéticas. Usa estas imágenes
   para reproducir fallos sin depender de datos privados.
-- `python flash_firmware.py original.bin edited.bin` valida sin USB.
-  `--check-device` carga el lector en RAM y compara sin escribir la flash.
-  `--write` requiere autorización explícita del propietario y confirmación
-  interactiva. Para desarrollo usa el teléfono simulado de
-  `tests/test_flash_firmware.py`. No pruebes escrituras en hardware por defecto.
 
 ## Añadir funciones
 

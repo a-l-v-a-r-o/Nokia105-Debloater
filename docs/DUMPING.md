@@ -1,0 +1,107 @@
+# Dumping and writing firmware
+
+For **Nokia 105 TA-1684, firmware 21.04.17.00**, on 64-bit Windows.
+Check the model under the battery. Start in the [project folder](../README.md#getting-started)
+with PowerShell. Use a charged battery and a USB data cable.
+
+The [nokia105-emu guide](https://github.com/rohit746/nokia105-emu/blob/main/docs/DUMPING.md)
+describes the TA-1423. We use the same flash read command. The menu editor
+only needs the 4 MiB flash image, so you can skip the boot ROM and unpacking.
+
+## 1. Install the dumper
+
+From [Spreadtrum Flash 1.20260403](https://github.com/ilyakurdyukov/spreadtrum_flash/releases/tag/1.20260403),
+download **spd_dump64.zip** and **nor_fdl1.bin** from the same release.
+Extract the ZIP into `tools` and place the loader there too. No installer
+is needed. Check that the files are directly inside `tools`:
+
+```powershell
+Get-Item .\tools\spd_dump.exe, .\tools\libusb-1.0.dll, .\tools\nor_fdl1.bin
+```
+
+If any file is missing, check for a nested folder. Use the NOR loader for
+SC6531E. The T117 loader is for a different chipset.
+
+## 2. Install WinUSB with Zadig
+
+1. Charge the phone, switch it off and unplug it. Use a USB **data** cable.
+   Disconnect other Spreadtrum devices.
+2. Download [Zadig](https://zadig.akeo.ie/), run it as administrator and
+   select **Options → List All Devices**.
+3. Remove the battery for ten seconds, put it back and leave the phone off.
+   Hold the **asterisk (\*)** key while plugging the phone into the PC.
+   Keep holding it until the boot device appears.
+4. In Zadig, check that the USB ID is **1782:4D00**. If it disappears,
+   repeat step 3. Stop if the ID differs. Replacing another device's
+   driver can disable it.
+5. Select **WinUSB** as the target driver and click **Install Driver** or
+   **Replace Driver**. Skip this if WinUSB is already active. After
+   installation, unplug the phone and close Zadig.
+
+## 3. Read the flash
+
+Start with the phone unplugged. Use a new backup filename if one already
+exists. Run the command first, then connect while holding **\*** as above.
+Release the key when the transfer starts. Wait for the command to finish.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    if (Test-Path .\backups\original.bin) { throw 'Move the previous backup to a safe place first.' }
+    .\tools\spd_dump.exe --wait 600 end_data 0 fdl .\tools\nor_fdl1.bin 0x40004000 read_flash 0x80000003 0 0x400000 .\backups\original.bin
+    if ($LASTEXITCODE -ne 0 -or (Get-Item .\backups\original.bin).Length -ne 4194304) { throw 'Incomplete dump. Stop.' }
+    Get-FileHash .\backups\original.bin
+}
+```
+
+If you see `ver expected`, unplug, reseat the battery and repeat the boot
+sequence. Check WinUSB and the cable. Keep incomplete files separate.
+
+Disconnect and keep the phone off. Save a private copy of the original.
+[Choose apps in the editor](../README.md#choose-apps-and-save-the-edited-firmware)
+and use `-o .\out\edited.bin`. Check the resulting list before continuing.
+
+## 4. Write the menu and verify it
+
+**Writing the wrong data or interrupting power can prevent booting.**
+Only use the same phone, with a fresh backup and the file just created by
+the editor. If the phone has booted since the dump, start over with a new
+dump. Agents need the owner's explicit permission before writing.
+
+The [spd_dump command implementation](https://github.com/ilyakurdyukov/spreadtrum_flash/blob/master/spd_dump.c)
+takes a destination address, source file offset, length and filename for
+`write_data`. The two writes below cover the active and default menu sectors
+(4 KiB each). The original hardware test verified these sectors using a
+Python prototype. The exact command below was not part of that test.
+
+With the phone disconnected, run the whole block. Connect while holding
+**\*** when the tool starts waiting. Keep the cable connected through the
+full readback. Do not run this command on another model.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $original = '.\backups\original.bin'
+    $edited = '.\out\edited.bin'
+    $readback = '.\out\readback.bin'
+    if (Test-Path $readback) { throw 'Move the previous readback first.' }
+    python .\debloat.py $original --listar
+    if ($LASTEXITCODE -ne 0) { throw 'Invalid original.' }
+    python .\debloat.py $edited --listar
+    if ($LASTEXITCODE -ne 0) { throw 'Invalid edit.' }
+    $targetHash = (Get-FileHash $edited).Hash
+    if ((Read-Host 'Check both menus. Type WRITE to continue') -cne 'WRITE') { return }
+    .\tools\spd_dump.exe --wait 600 end_data 0 fdl .\tools\nor_fdl1.bin 0x40004000 end_data 1 `
+        write_data fw+0x3B1000 0x3B1000 0x1000 $edited `
+        write_data fw+0x3D8000 0x3D8000 0x1000 $edited `
+        read_flash 0x80000003 0 0x400000 $readback
+    if ($LASTEXITCODE -ne 0 -or (Get-FileHash $readback).Hash -ne $targetHash) {
+        throw 'Verification failed. Stop and keep all files.'
+    }
+    Write-Output 'Verified all 4 MiB.'
+}
+```
+
+After successful verification, unplug, reseat the battery and check the menu
+on the phone. If a write fails, preserve the original, readback and terminal
+output. Do not retry blindly or erase the flash.
