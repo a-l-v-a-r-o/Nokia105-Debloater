@@ -188,3 +188,39 @@ asterisk key (`*`) for reading and writing. Do not run this on another model.
 After successful verification, unplug, reseat the battery and check the menu
 on the phone. If a write fails, preserve the original, readback and terminal
 output. Do not retry blindly or erase the flash.
+
+## 5. Restore the original menu
+
+Use this to undo a successful edit on the same TA-1684, even after booting
+and using it. Keep the **original backup first** and the **exact edited file
+you wrote second**. Do not swap them or replace either with a later dump.
+If you take a fresh backup for safekeeping, use a different filename.
+
+1. Use the same dependencies as step 4. Turn the phone off, unplug it,
+   remove the battery for ten seconds and reinsert it. Leave it off.
+2. With the phone disconnected, run the command below in CMD or PowerShell.
+   Review the apps to restore. Type `RESTORE` and press Enter to confirm.
+   Any other response cancels before USB access.
+3. When prompted, hold `*` and plug in the phone within 60 seconds. Keep
+   holding the key until the flash reads start.
+4. Wait for verification to finish and the command to exit. After success,
+   unplug, reseat the battery and check the menu on the phone.
+
+```console
+python .\flash.py --restore .\backups\original.bin .\out\edited.bin
+```
+
+The writer validates the file pair and reads the entire phone twice. If both
+menu sectors already match the original, it writes nothing. Otherwise both
+must match the saved edit byte for byte. It restores only those two 4 KiB
+sectors, verifies each one and checks all 4 MiB against the live image with
+the original menu restored. Other sectors retain their current contents.
+
+> [!WARNING]
+> If either menu sector has changed unexpectedly or a previous write was
+> interrupted, stop. Keep both files and the terminal output. Do not use
+> the direct write fallback to force a restore. This is a menu undo feature,
+> not a full firmware recovery tool.
+
+Restore has been tested with a simulated phone and a post-boot dump from
+one TA-1684. Physical restoration remains unverified.

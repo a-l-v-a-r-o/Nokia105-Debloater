@@ -42,6 +42,46 @@ class FlashTests(unittest.TestCase):
         transfer(self.phone, self.original, self.edited)
         self.assertFalse(self.phone.writes)
 
+    def test_restore_after_boot_preserves_live_data(self):
+        self.phone.data[:] = self.edited
+        self.phone.data[0x38F000] ^= 1
+        expected = bytearray(self.original)
+        expected[0x38F000] ^= 1
+        transfer(self.phone, self.original, self.edited, restore=True)
+        self.assertEqual(self.phone.data, expected)
+        self.assertEqual(self.phone.writes, [(0x3B1000, 4096), (0x3D8000, 4096)])
+        self.assertEqual(self.phone.reads[-1], (0, FLASH_SIZE))
+        self.phone.writes.clear()
+        transfer(self.phone, self.original, self.edited, restore=True)
+        self.assertFalse(self.phone.writes)
+
+    def test_restore_refuses_unexpected_or_partial_sectors_before_writing(self):
+        for offset in (0x3B1000, 0x3D8000):
+            for partial in (True, False):
+                phone = Phone(self.edited)
+                if partial:
+                    phone.data[offset:offset+4096] = self.original[offset:offset+4096]
+                else:
+                    phone.data[offset] ^= 1
+                with self.assertRaises(ValueError):
+                    transfer(phone, self.original, self.edited, restore=True)
+                self.assertFalse(phone.writes)
+
+    def test_restore_requires_its_own_confirmation(self):
+        for answer in ("WRITE", "RESTORE"):
+            phone = Phone(self.edited)
+            with mock_patch("sys.argv", ["flash.py", "--restore", "a", "b"]), \
+                    mock_patch("flash.read_image", side_effect=[self.original, self.edited]), \
+                    mock_patch("flash.connect") as connect, mock_patch("builtins.input", return_value=answer):
+                connect.return_value.__enter__.return_value = phone
+                if answer == "WRITE":
+                    with self.assertRaises(SystemExit):
+                        main()
+                    connect.assert_not_called()
+                else:
+                    main()
+                    self.assertEqual(phone.data, self.original)
+
     def test_invalid_images_never_touch_phone(self):
         for offset in (0, 0x3B1001, 0x3D8001, 0x3D8664):
             edited = bytearray(self.edited)

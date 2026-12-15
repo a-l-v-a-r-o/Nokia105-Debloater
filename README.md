@@ -149,6 +149,21 @@ it when reading begins. Wait for verification to finish before unplugging.
 On one TA-1684, the owner confirmed that six games disappeared and Snake remained visible. The current editor reproduces that image
 byte for byte with `--hide 29,30,31,32,33,34`.
 
+## Restore the original menu
+
+You can undo the edit after using the phone. Keep **both files from the
+original edit** and pass them in the same order as before. A new dump taken
+after editing cannot replace the original backup.
+
+```console
+python .\flash.py --restore .\backups\original.bin .\out\edited.bin
+```
+
+Review the apps, type `RESTORE` and follow the
+[restore instructions](docs/DUMPING.md#5-restore-the-original-menu).
+This restores the menu only. The writer preserves current data outside the
+two menu sectors and refuses unexpected changes inside them.
+
 ## Development
 
 See [AGENTS.md](AGENTS.md) for the code layout and tests. The workflow

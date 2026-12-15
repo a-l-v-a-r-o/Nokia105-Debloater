@@ -1,4 +1,4 @@
-"""Validate or apply a Nokia 105 TA-1684 (21.04.17.00) menu edit."""
+"""Apply or undo a Nokia 105 TA-1684 (21.04.17.00) menu edit."""
 
 import argparse
 import hashlib
@@ -35,17 +35,33 @@ def validate(original, edited):
     return [ENGLISH_APPS[item] for item in active if item in hidden]
 
 
-def transfer(phone, before, after):
-    """Apply a verified debloat.py edit to the matching handset."""
+def restore_target(current, original, edited):
+    """Keep live data outside the two verified menu sectors."""
+    menus(current)
+    sectors = [slice(offset, offset + SECTOR) for offset in OFFSETS]
+    if all(current[s] == original[s] for s in sectors):
+        return current
+    if any(current[s] != edited[s] for s in sectors):
+        raise ValueError("Menu sectors differ from the saved edit. Restore refused.")
+    target = bytearray(current)
+    for sector in sectors:
+        target[sector] = original[sector]
+    return bytes(target)
+
+
+def transfer(phone, before, after, *, restore=False):
+    """Apply or undo a verified debloat.py edit on the matching handset."""
     validate(before, after)
     print("Reading the full flash twice. Keep the phone connected.", flush=True)
     current = phone.read(0, FLASH_SIZE)
     if phone.read(0, FLASH_SIZE) != current:
         raise ValueError("Inconsistent device reads.")
+    if restore:
+        after = restore_target(current, before, after)
     if current == after:
-        print("Already applied. No sectors written.")
+        print("Already at the requested menu. No sectors written.")
         return
-    if current != before:
+    if not restore and current != before:
         raise ValueError("Device differs from the original backup. Stop and check the backup.")
 
     for offset in OFFSETS:
@@ -58,7 +74,7 @@ def transfer(phone, before, after):
             raise OSError(f"Verification failed at {offset:#x}.")
     if phone.read(0, FLASH_SIZE) != after:
         raise OSError("Full flash verification failed.")
-    print("Verified all 4 MiB against the edited image.")
+    print("Verified all 4 MiB against the expected image.")
 
 
 def load_protocol():
@@ -131,18 +147,21 @@ def read_image(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--restore", action="store_true",
+                        help="Restore the original menu, keeping the same file order")
     parser.add_argument("original", type=Path, help="Original 4 MiB backup from this phone")
     parser.add_argument("edited", type=Path, help="Edited copy saved by debloat.py")
     args = parser.parse_args()
     try:
         before = read_image(args.original)
         after = read_image(args.edited)
-        print("Apps to hide:", ", ".join(validate(before, after)))
+        print("Apps to restore:" if args.restore else "Apps to hide:", ", ".join(validate(before, after)))
         print("Keep your backup. Interrupting a write may prevent booting.")
-        if input("Type WRITE to continue: ") != "WRITE":
+        confirmation = "RESTORE" if args.restore else "WRITE"
+        if input(f"Type {confirmation} to continue: ") != confirmation:
             parser.exit(1, "Cancelled before USB access.\n")
         with connect() as phone:
-            transfer(phone, before, after)
+            transfer(phone, before, after, restore=args.restore)
     except (OSError, ValueError, RuntimeError, ImportError, KeyboardInterrupt, EOFError) as error:
         parser.exit(1, f"Stopped: {error or 'interrupted'}. Keep your backups. "
                     "If writing started, do not retry blindly.\n")
