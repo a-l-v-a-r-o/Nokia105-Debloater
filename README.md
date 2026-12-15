@@ -50,6 +50,7 @@ firmware in `out`**. Each complete image is **4 MiB (4,194,304 bytes)**.
 | File in the project folder | What creates it |
 | --- | --- |
 | `backups\original.bin` | `spd_dump` reads the original firmware from your phone. Keep this file unchanged. |
+| `out\restored.bin` | The offline editor saves your selected apps back into a new firmware image. |
 | `out\edited.bin` | The editor saves your changes here when you use `--output .\out\edited.bin`. This is the file the write guide uses. |
 | `backups\original-mod.bin` | If you omit `--output`, the editor saves this file beside `original.bin` instead. |
 | `out\readback.bin` | Only the optional direct `spd_dump` method saves this file. `flash.py` verifies in memory. |
@@ -130,6 +131,36 @@ To save a verified copy of your original dump, run the following command.
 ```console
 python .\inspect_firmware.py .\backups\original.bin --backup .\backups\copy.bin
 ```
+
+## Restore selected apps to a new file
+
+Use the original dump and the edited image from the same phone.
+Run this from the project folder. No phone connection is needed.
+
+```console
+python .\debloat.py .\backups\original.bin --restore .\out\edited.bin
+```
+
+Only missing apps appear. Enter the IDs you want back, separated by commas,
+and confirm with **y**. The others stay hidden. The editor preserves the
+original menu order and creates `out\restored.bin` without changing either
+input. **The output starts as a copy of `edited.bin`.** Only the four
+menu records are rebuilt using the original as a reference. All other
+bytes come from the edited image, even if they changed after booting.
+Selecting every missing app restores the full original menu.
+Use `--output` to choose another filename if the destination already exists.
+
+Add `--list` to preview missing apps without saving. For a non-interactive
+restore, replace the example IDs with ones from that list:
+
+```console
+python .\debloat.py .\backups\original.bin --restore .\out\edited.bin --show 29,30
+python .\debloat.py .\out\restored.bin --list
+```
+
+This command only creates a file. If the phone already has the shortened
+menu, `flash.py` cannot apply a partial restoration directly. Its separate
+`--restore` command below restores the entire original menu on the phone.
 
 ## Put the edited menu back on the phone
 

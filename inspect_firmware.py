@@ -65,7 +65,8 @@ class Argumentos(argparse.ArgumentParser):
         for arg in sys.argv[1:]:
             if arg == "--":
                 break
-            if arg.split("=")[0] in {"--ayuda", "--copia", "--listar", "--ocultar", "--salida", "--idioma"}:
+            if arg.split("=")[0] in {"--ayuda", "--copia", "--listar", "--ocultar", "--salida",
+                                    "--idioma", "--restaurar", "--mostrar"}:
                 default_language = "es"
         self.es = (selected.lang or default_language) == "es"
         super().__init__(description=self.text(english, spanish), add_help=False, allow_abbrev=False)

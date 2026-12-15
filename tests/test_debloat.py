@@ -83,6 +83,50 @@ class MenuTests(unittest.TestCase):
             self.assertIn("Snake", run("inspeccionar.py", target).stdout)
             self.assertEqual(source.read_bytes(), sample())
 
+    def test_selective_restore(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            original = sample((28, 10, 33, 1))
+            edited = patch(original, {28, 33})
+            (root / "original.bin").write_bytes(original)
+            (root / "edited.bin").write_bytes(edited)
+            target = root / "out/restored.bin"
+
+            def restore(*options, answers=""):
+                return subprocess.run(
+                    [sys.executable, Path(__file__).resolve().parents[1] / "debloat.py",
+                     "original.bin", "--restore", "edited.bin", *options],
+                    cwd=root, input=answers, capture_output=True, text=True)
+
+            listing = restore("--list")
+            self.assertLess(listing.stdout.index("Snake"), listing.stdout.index("Racing Attack"))
+            self.assertNotIn("Call logs", listing.stdout)
+            self.assertEqual(restore(answers="28\nn\n").returncode, 0)
+            self.assertNotEqual(restore("--show", "1").returncode, 0)
+            self.assertFalse(target.exists())
+            result = restore(answers="28\ny\n")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(target.read_bytes(), patch(original, {33}))
+            self.assertNotEqual(restore("--show", "33").returncode, 0)
+            self.assertEqual(target.read_bytes(), patch(original, {33}))
+            self.assertEqual(restore("--show", "28,33", "-o", "all.bin").returncode, 0)
+            self.assertEqual((root / "all.bin").read_bytes(), original)
+            self.assertEqual((root / "original.bin").read_bytes(), original)
+            self.assertEqual((root / "edited.bin").read_bytes(), edited)
+            changed = bytearray(edited)
+            changed[0] = 123
+            changed[0x3B1000] = 99
+            (root / "edited.bin").write_bytes(changed)
+            self.assertEqual(restore("--show", "28", "-o", "live.bin").returncode, 0)
+            expected = bytearray(patch(original, {33}))
+            expected[0] = 123
+            expected[0x3B1000] = 99
+            self.assertEqual((root / "live.bin").read_bytes(), expected)
+            changed[0x3B15D6] ^= 1
+            (root / "edited.bin").write_bytes(changed)
+            self.assertNotEqual(restore("--show", "28", "-o", "bad.bin").returncode, 0)
+            self.assertFalse((root / "bad.bin").exists())
+
     def test_cli(self):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "test.bin"
