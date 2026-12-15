@@ -14,19 +14,19 @@ for Windows drivers, the boot key and both transfer commands.
    (3.11 or later). Make sure the `python` command works in a new terminal.
    No Python packages are required.
 2. [Download the build_simple ZIP](https://github.com/a-l-v-a-r-o/Nokia105-Debloater/archive/refs/heads/build_simple.zip)
-   and extract it to a local folder. Open the folder containing `ocultar.py`
+   and extract it to a local folder. Open the folder containing `debloat.py`
    in File Explorer.
    Open `powershell` in the same folder.
 3. Run these commands from that folder.
 
 ```powershell
 python --version
-python .\ocultar.py --ayuda
-python .\inspeccionar.py --ayuda
+python .\debloat.py --help
+python .\inspect_firmware.py --help
 New-Item -ItemType Directory -Force backups, out, tools
 ```
 
-## DUMPING
+## Get your firmware
 
 If you have a complete dump from your phone, place it in
 `backups\original.bin`. Otherwise, follow [steps 1 to 3 of the dumping guide](docs/DUMPING.md)
@@ -35,42 +35,59 @@ which may contain messages, contacts and device identifiers.
 
 ## Choose apps and save the edited firmware
 
-List the menu first. The CLI currently prints Spanish labels and prompts.
+Menu labels and interactive prompts are in Spanish.
+
+### 1. List the apps on your phone
 
 ```powershell
-python .\ocultar.py .\backups\original.bin --listar
+python .\debloat.py .\backups\original.bin --list
 ```
 
-Use the **ID next to the app name**, even if another phone displays the
-same apps in a different order. The editor recognizes ten apps and seven
-games. Unknown entries such as IDs 10 and 11 are preserved. Leave at least
-one recognized app visible. Hiding `Ajustes` removes Settings from the menu.
+Use the **ID next to each app name**. Menu positions can vary across phones.
+The editor recognizes ten apps and seven games. It preserves unidentified
+entries such as IDs 10 and 11. Leave at least one recognized app visible.
+Hiding `Ajustes` removes Settings from the menu.
 
-Run the interactive editor with an explicit destination:
+### 2. Save an edited copy
+
+**Interactive mode** lets you review the selection before saving.
 
 ```powershell
-python .\ocultar.py .\backups\original.bin --salida .\out\edited.bin
+python .\debloat.py .\backups\original.bin --output .\out\edited.bin
 ```
 
-Enter comma-separated IDs, for example `33,30` for Racing Attack and
-Blackjack if listed. Press Enter without IDs to cancel. Review the names
-and destination, then type **s** (Spanish for yes) and press Enter to save.
-Without `--salida`, the editor puts `original-mod.bin` **beside the input file**
-in `backups`. It refuses to overwrite an existing file.
+Enter IDs separated by commas. For example, `33,30` selects Racing Attack
+and Blackjack if both appear in your list. Press Enter without IDs to cancel.
+At `¿Guardar? [s/N]`, type **s** and press Enter to save.
 
-For scripts and agents, use this **instead of** the interactive command.
-It saves immediately without confirmation. Only use IDs requested by the user.
+**For scripts and agents**, skip the interactive command and use the following command.
+It saves immediately. Replace the example IDs
+with the ones you chose in step 1.
 
 ```powershell
-python .\ocultar.py .\backups\original.bin --ocultar 33,30 --salida .\out\edited.bin
+python .\debloat.py .\backups\original.bin --hide 33,30 --output .\out\edited.bin
 ```
 
-Check the saved menu. Confirm that only the requested apps disappeared
-and the others kept their order. To change the selection, start from the
-original again and choose a new output name.
+Both examples save `out\edited.bin`. If you omit `--output`,
+the editor saves `backups\original-mod.bin` next to the original. Existing
+files are never overwritten. To change your selection, start from the
+original and choose a new output name.
+
+### 3. Check the saved menu
 
 ```powershell
-python .\ocultar.py .\out\edited.bin --listar
+python .\debloat.py .\out\edited.bin --list
+```
+
+Compare this list with step 1. Only the selected apps should be missing.
+The remaining apps should still appear in the same order.
+
+### Optional verified backup
+
+To save a verified copy of your original dump, run the following command.
+
+```powershell
+python .\inspect_firmware.py .\backups\original.bin --backup .\backups\copy.bin
 ```
 
 ## Put the edited menu back on the phone
@@ -79,8 +96,8 @@ Follow [step 4 of the transfer guide](docs/DUMPING.md#4-write-the-menu-and-verif
 with the same phone and the fresh backup used for this edit. The command
 reads the result back to `out\readback.bin` for comparison with `out\edited.bin`.
 
-On one TA-1684, the owner confirmed that the preinstalled games disappeared. The current editor reproduces that image
-byte for byte with `--ocultar 29,30,31,32,33,34`.
+On one TA-1684, the owner confirmed that six games disappeared and Snake remained visible. The current editor reproduces that image
+byte for byte with `--hide 29,30,31,32,33,34`.
 
 ## Development
 

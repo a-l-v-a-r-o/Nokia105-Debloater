@@ -63,12 +63,15 @@ def patch(image, hidden):
 
 def main():
     parser = Argumentos(__doc__)
-    parser.add_argument("-s", "--salida", "-o", type=Path, help="Archivo nuevo de destino")
-    parser.add_argument("--listar", action="store_true", help="Mostrar la lista sin escribir")
-    parser.add_argument("--ocultar", help="IDs de la lista separados por comas, sin diálogo")
+    parser.add_argument("-s", "--salida", "-o", "--output", type=Path,
+                        help="Archivo nuevo de destino / New output file")
+    parser.add_argument("--listar", "--list", action="store_true",
+                        help="Mostrar sin escribir / List apps without writing")
+    parser.add_argument("--ocultar", "--hide", metavar="IDs",
+                        help="IDs separados por comas, sin diálogo / Hide comma-separated IDs without prompting")
     args = parser.parse_args()
     if args.listar and (args.ocultar is not None or args.salida):
-        parser.error("--listar se usa sin --ocultar ni --salida")
+        parser.error("--listar se usa sin --ocultar ni --salida / Use --list without --hide or --output")
     source = args.firmware
     target = args.salida or source.with_name(source.stem + "-mod.bin")
     try:

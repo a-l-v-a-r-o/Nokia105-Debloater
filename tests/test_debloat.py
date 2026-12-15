@@ -63,6 +63,16 @@ class MenuTests(unittest.TestCase):
             result = run("ocultar.py", source, "--ocultar", "33", "--salida", target)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(target.read_bytes(), patch(sample(), {33}))
+            english = Path(folder) / "edited.bin"
+            backup = Path(folder) / "backup.bin"
+            result = run("debloat.py", source, "--hide", "33", "--output", english)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(english.read_bytes(), target.read_bytes())
+            self.assertEqual(run("debloat.py", english, "--list").stdout,
+                             run("ocultar.py", target, "--listar").stdout)
+            self.assertEqual(run("inspect_firmware.py", source, "--backup", backup).returncode, 0)
+            self.assertEqual(backup.read_bytes(), source.read_bytes())
+            self.assertNotEqual(run("debloat.py", source, "--list", "--hide", "33").returncode, 0)
             self.assertNotIn("Racing Attack", run("ocultar.py", target, "--listar").stdout)
             self.assertIn("Snake", run("inspeccionar.py", target).stdout)
             self.assertEqual(source.read_bytes(), sample())

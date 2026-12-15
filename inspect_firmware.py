@@ -53,8 +53,8 @@ class Argumentos(argparse.ArgumentParser):
     def __init__(self, description):
         super().__init__(description=description, add_help=False, allow_abbrev=False)
         self.add_argument("-h", "--ayuda", "--help", action="help",
-                          help="Muestra esta ayuda y termina")
-        self.add_argument("firmware", type=Path, help="Copia completa de 4 MiB")
+                          help="Muestra esta ayuda / Show this help")
+        self.add_argument("firmware", type=Path, help="Copia completa de 4 MiB / Full 4 MiB dump")
 
     def format_usage(self):
         return super().format_usage().replace("usage: ", "Uso: ", 1)
@@ -75,7 +75,8 @@ class Argumentos(argparse.ArgumentParser):
 
 def main():
     parser = Argumentos("Inspecciona una copia local del Nokia 105.")
-    parser.add_argument("--copia", type=Path, help="Guarda una copia verificada en un archivo nuevo")
+    parser.add_argument("--copia", "--backup", type=Path,
+                        help="Guarda una copia verificada / Save a verified backup to a new file")
     args = parser.parse_args()
     try:
         with args.firmware.open("rb") as source:
