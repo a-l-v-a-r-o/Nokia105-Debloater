@@ -1,4 +1,4 @@
-"""Apply or undo a Nokia 105 TA-1684 (21.04.17.00) menu edit."""
+"""Apply a Nokia 105 TA-1684 (21.04.17.00) menu edit."""
 
 import argparse
 import hashlib
@@ -7,7 +7,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from debloat import ENGLISH_APPS, encode_menu, menus, patch, restore_apps
+from debloat import ENGLISH_APPS, encode_menu, menus, patch
 from inspect_firmware import FLASH_SIZE
 
 TOOLS = Path(__file__).resolve().parent / "tools"
@@ -35,67 +35,39 @@ def validate(original, edited):
     return [ENGLISH_APPS[item] for item in active if item in hidden]
 
 
-def validate_request(original, edited, partial=None, *, restore=False):
-    if restore:
-        return [], validate(original, edited)
-    if partial is None:
-        active, defaults = menus(original)
-        target, preset = menus(edited)
-        hide = set(active) - set(target)
-        show = set(target) - set(active)
-        if not show:
-            return validate(original, edited), []
-        # Both menus must retain the order of every unchanged entry.
-        if not (hide | show) <= ENGLISH_APPS.keys():
-            raise ValueError("Unknown menu entries cannot change.")
-        if set(preset) - set(defaults) != show or set(defaults) - set(preset) != hide:
-            raise ValueError("Active and default menu changes disagree.")
-        for old, new in ((active, target), (defaults, preset)):
-            if [i for i in old if i not in hide] != [i for i in new if i not in show]:
-                raise ValueError("Unexpected menu reordering.")
-        if encode_menu(original, target, preset) != edited:
-            raise ValueError("Unexpected data or invalid menu checksums.")
-        return ([ENGLISH_APPS[i] for i in active if i in hide],
-                [ENGLISH_APPS[i] for i in target if i in show])
-    active, _ = menus(edited)
-    restored, _ = menus(partial)
-    selected = set(restored) - set(active)
-    if restore_apps(original, edited, selected) != partial:
-        raise ValueError("Unexpected changes in the restored image.")
-    return [], [ENGLISH_APPS[item] for item in restored if item in selected]
+def validate_request(current, edited):
+    active, defaults = menus(current)
+    target, preset = menus(edited)
+    hide = set(active) - set(target)
+    show = set(target) - set(active)
+    if not show:
+        return validate(current, edited), []
+    # Both menus must retain the order of every unchanged entry.
+    if not (hide | show) <= ENGLISH_APPS.keys():
+        raise ValueError("Unknown menu entries cannot change.")
+    if set(preset) - set(defaults) != show or set(defaults) - set(preset) != hide:
+        raise ValueError("Active and default menu changes disagree.")
+    for old, new in ((active, target), (defaults, preset)):
+        if [i for i in old if i not in hide] != [i for i in new if i not in show]:
+            raise ValueError("Unexpected menu reordering.")
+    if encode_menu(current, target, preset) != edited:
+        raise ValueError("Unexpected data or invalid menu checksums.")
+    return ([ENGLISH_APPS[i] for i in active if i in hide],
+            [ENGLISH_APPS[i] for i in target if i in show])
 
 
-def restore_target(current, target_menu, edited):
-    """Keep live data outside the two verified menu sectors."""
-    menus(current)
-    sectors = [slice(offset, offset + SECTOR) for offset in OFFSETS]
-    if all(current[s] == target_menu[s] for s in sectors):
-        return current
-    if any(current[s] != edited[s] for s in sectors):
-        raise ValueError("Menu sectors differ from the saved edit. Restore refused.")
-    target = bytearray(current)
-    for sector in sectors:
-        target[sector] = target_menu[sector]
-    return bytes(target)
-
-
-def transfer(phone, before, after, *, restore=False, partial=None):
-    """Apply or undo a verified debloat.py edit on the matching handset."""
-    if restore and partial is not None:
-        raise ValueError("Choose either full or partial restoration.")
-    validate_request(before, after, partial, restore=restore)
+def transfer(phone, before, after):
+    """Apply a verified debloat.py edit to the matching handset."""
+    validate_request(before, after)
     print("Reading the full flash twice. Keep the phone connected.", flush=True)
     current = phone.read(0, FLASH_SIZE)
     if phone.read(0, FLASH_SIZE) != current:
         raise ValueError("Inconsistent device reads.")
-    restoring = restore or partial is not None
-    if restoring:
-        after = restore_target(current, before if restore else partial, after)
     if current == after:
         print("Already at the requested menu. No sectors written.")
         return
-    if not restoring and current != before:
-        raise ValueError("Device differs from the original backup. Stop and check the backup.")
+    if current != before:
+        raise ValueError("Device differs from the current dump. Take a fresh dump and edit it again.")
 
     for offset in OFFSETS:
         block = after[offset:offset + SECTOR]
@@ -180,29 +152,22 @@ def read_image(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--restore", action="store_true", help="Restore the full original menu")
-    mode.add_argument("--restore-partial", type=Path, metavar="RESTORED",
-                      help="Apply selected apps from the file created by debloat.py --restore")
-    parser.add_argument("original", type=Path, metavar="current", help="Fresh phone dump (original backup for --restore)")
+    parser.add_argument("current", type=Path, help="Fresh 4 MiB dump from this phone")
     parser.add_argument("edited", type=Path, help="Edited copy saved by debloat.py")
     args = parser.parse_args()
     try:
-        before = read_image(args.original)
+        before = read_image(args.current)
         after = read_image(args.edited)
-        partial = read_image(args.restore_partial) if args.restore_partial else None
-        restoring = args.restore or partial is not None
-        hide, show = validate_request(before, after, partial, restore=args.restore)
+        hide, show = validate_request(before, after)
         if hide:
             print("Apps to hide:", ", ".join(hide))
         if show:
             print("Apps to restore:", ", ".join(show))
         print("Keep your backup. Interrupting a write may prevent booting.")
-        confirmation = "RESTORE" if restoring else "WRITE"
-        if input(f"Type {confirmation} to continue: ") != confirmation:
+        if input("Type WRITE to continue: ") != "WRITE":
             parser.exit(1, "Cancelled before USB access.\n")
         with connect() as phone:
-            transfer(phone, before, after, restore=args.restore, partial=partial)
+            transfer(phone, before, after)
     except (OSError, ValueError, RuntimeError, ImportError, KeyboardInterrupt, EOFError) as error:
         parser.exit(1, f"Stopped: {error or 'interrupted'}. Keep your backups. "
                     "If writing started, do not retry blindly.\n")
