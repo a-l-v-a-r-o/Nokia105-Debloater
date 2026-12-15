@@ -1,5 +1,11 @@
 # Dumping and writing firmware
 
+> [!WARNING]
+> **Hold the asterisk key (`*`) until the firmware transfer starts.**
+> For both reading and writing, press and hold `*` before connecting the
+> powered-off phone to USB. Keep holding it even after Windows detects the
+> phone. Release it only when `spd_dump` starts transferring data.
+
 For **Nokia 105 TA-1684, firmware 21.04.17.00**, on 64-bit Windows.
 Check the model under the battery. Start in the [project folder](../README.md#getting-started)
 with CMD or PowerShell. Use a charged battery and a USB data cable.

@@ -67,7 +67,15 @@ which may contain messages, contacts and device identifiers.
 
 ## Choose apps and save the edited firmware
 
-Menu labels and interactive prompts are in English and Spanish.
+The editor and inspector default to **English**. Add `--lang es` to any
+command for Spanish help, app names, prompts and messages. The Spanish
+command names and long options also select Spanish. An explicit `--lang en`
+or `--lang es` takes priority for that command.
+
+```console
+python .\debloat.py .\backups\original.bin --list --lang es
+python .\inspect_firmware.py --lang es --help
+```
 
 ### 1. List the apps on your phone
 
@@ -78,7 +86,7 @@ python .\debloat.py .\backups\original.bin --list
 Use the **ID next to each app name**. Menu positions can vary across phones.
 The editor recognizes ten apps and seven games. It preserves unidentified
 entries such as IDs 10 and 11. Leave at least one recognized app visible.
-Hiding `Ajustes` removes Settings from the menu.
+Hiding Settings removes it from the menu.
 
 ### 2. Save an edited copy
 
@@ -90,7 +98,8 @@ python .\debloat.py .\backups\original.bin --output .\out\edited.bin
 
 Enter IDs separated by commas. For example, `33,30` selects Racing Attack
 and Blackjack if both appear in your list. Press Enter without IDs to cancel.
-At `¿Guardar? [s/N]`, type **s** and press Enter to save.
+At `Save? [y/N]`, type **y** and press Enter to save. In Spanish, type
+**s** for yes. Pressing Enter alone cancels in either language.
 
 **For scripts and agents**, skip the interactive command and use the following command.
 It saves immediately. Replace the example IDs
