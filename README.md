@@ -44,8 +44,17 @@ New-Item -ItemType Directory -Force backups, out, tools
 ## Get your firmware
 
 Follow [steps 1 to 3 of the dumping guide](docs/DUMPING.md) to save a fresh
-4 MiB dump as `backups\current.bin`. Keep a private copy of the unmodified
-dump as `backups\original.bin`. Dumps may contain contacts and messages.
+4 MiB dump. Keep these files private. They may contain contacts and messages.
+
+| Step | File |
+| --- | --- |
+| Read the phone | `backups\current.bin` |
+| Edit the menu | `out\edited.bin` |
+| First verified write | `backups\current.bin` becomes `backups\original.bin` automatically. |
+
+Keep `original.bin` for future restores. Later writes preserve it and rename
+the latest dump to a dated `backups\previous-*.bin`. Use a separate project
+folder for each phone.
 
 ## Choose apps and save the edited firmware
 
@@ -58,7 +67,7 @@ python .\debloat.py .\backups\current.bin --list
 Choose apps by **ID**. The order can differ between phones. Run the editor:
 
 ```console
-python .\debloat.py .\backups\current.bin --output .\out\edited.bin
+python .\debloat.py .\backups\current.bin
 ```
 
 Enter the IDs to hide, separated by commas. Review the names and press
@@ -70,7 +79,7 @@ instead of the interactive editor. It saves immediately. Check that all
 six IDs appear in your list first.
 
 ```console
-python .\debloat.py .\backups\current.bin --hide 29,30,31,32,33,34 --output .\out\edited.bin
+python .\debloat.py .\backups\current.bin --hide 29,30,31,32,33,34
 ```
 
 The commands above create **`out\edited.bin`** and leave the input untouched.
@@ -92,6 +101,9 @@ python .\flash.py .\backups\current.bin .\out\edited.bin
 Review the changes and type `WRITE` with the phone off and disconnected.
 Hold `*` while connecting USB until reading begins. Keep the cable connected
 through verification. If the phone has changed, take a fresh dump and edit it again.
+
+After verification, `flash.py` prints the backup path. If it skips the write,
+you cancel or verification fails, `current.bin` stays in place.
 
 ## Optional: restore hidden apps
 

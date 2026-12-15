@@ -3,8 +3,10 @@
 import argparse
 import hashlib
 import importlib.util
+import os
 import time
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 
 from debloat import ENGLISH_APPS, encode_menu, menus, patch
@@ -65,7 +67,7 @@ def transfer(phone, before, after):
         raise ValueError("Inconsistent device reads.")
     if current == after:
         print("Already at the requested menu. No sectors written.")
-        return
+        return False
     if current != before:
         raise ValueError("Device differs from the current dump. Take a fresh dump and edit it again.")
 
@@ -80,6 +82,25 @@ def transfer(phone, before, after):
     if phone.read(0, FLASH_SIZE) != after:
         raise OSError("Full flash verification failed.")
     print("Verified all 4 MiB against the expected image.")
+    return True
+
+
+def archive_backup(path, before):
+    """Keep the first original and never replace an existing backup."""
+    if path.name != "current.bin" or path.parent.name != "backups":
+        return
+    if path.is_symlink() or read_image(path) != before:
+        raise OSError("Backup changed during transfer. Check current.bin manually.")
+    destination = path.with_name("original.bin")
+    if destination.exists():
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        destination = path.with_name(f"previous-{stamp}.bin")
+    if os.name == "nt":
+        path.rename(destination)  # Windows refuses an existing destination.
+    else:
+        os.link(path, destination)
+        path.unlink()
+    print("Pre-write backup:", destination)
 
 
 def load_protocol():
@@ -151,7 +172,9 @@ def read_image(path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, epilog=(
+        "After a verified write, backups/current.bin becomes original.bin "
+        "or a dated backup if original.bin already exists."))
     parser.add_argument("current", type=Path, help="Fresh 4 MiB dump from this phone")
     parser.add_argument("edited", type=Path, help="Edited copy saved by debloat.py")
     args = parser.parse_args()
@@ -167,7 +190,13 @@ def main():
         if input("Type WRITE to continue: ") != "WRITE":
             parser.exit(1, "Cancelled before USB access.\n")
         with connect() as phone:
-            transfer(phone, before, after)
+            written = transfer(phone, before, after)
+        if written:
+            try:
+                archive_backup(args.current, before)
+            except OSError as error:
+                parser.exit(1, f"Phone write verified. Backup archival failed: {error}. "
+                            "Check the backup folder. Do not repeat the write.\n")
     except (OSError, ValueError, RuntimeError, ImportError, KeyboardInterrupt, EOFError) as error:
         parser.exit(1, f"Stopped: {error or 'interrupted'}. Keep your backups. "
                     "If writing started, do not retry blindly.\n")

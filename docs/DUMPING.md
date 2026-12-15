@@ -82,9 +82,9 @@ Release the key when the transfer starts. Wait for the command to finish.
 If you see `ver expected`, unplug, reseat the battery and repeat the boot
 sequence. Check WinUSB and the cable. Keep incomplete files separate.
 
-Disconnect and keep the phone off. Keep a private copy of the first
-unmodified dump as `backups\original.bin`. [Choose the apps to hide](../README.md#choose-apps-and-save-the-edited-firmware)
-and save the result to `out\edited.bin`.
+Disconnect and keep the phone off. Leave `backups\current.bin` in place.
+[Choose the apps to hide](../README.md#choose-apps-and-save-the-edited-firmware).
+The editor saves `out\edited.bin` by default for this input path.
 
 ## 4. Write the menu and verify it
 
@@ -128,6 +128,12 @@ already match the edited image, it skips writing. Otherwise both must match
 the fresh current dump. The writer verifies each changed 4 KiB menu sector
 immediately after writing, then compares all 4 MiB in memory.
 
+After a verified write, `flash.py` automatically renames `backups\current.bin`
+to `backups\original.bin`. If the original already exists, it keeps it and
+uses a dated `previous-*.bin` for the latest backup. Cancelled, failed or
+skipped writes leave the dump in place. If only the rename fails, keep
+the dump and resolve the file error without repeating the phone write.
+
 After successful verification, unplug the phone, reseat the battery and
 check the menu. The original transfer routine worked on one physical
 TA-1684. This standalone adaptation has been tested with simulated USB.
@@ -163,12 +169,13 @@ asterisk key (`*`) for reading and writing. Do not run this on another model.
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $original = '.\backups\current.bin'
+    $current = '.\backups\current.bin'
     $edited = '.\out\edited.bin'
     $readback = '.\out\readback.bin'
     if (Test-Path $readback) { throw 'Move the previous readback first.' }
-    python .\debloat.py $original --list
-    if ($LASTEXITCODE -ne 0) { throw 'Invalid original.' }
+    python .\debloat.py $current --list
+    if ($LASTEXITCODE -ne 0) { throw 'Invalid current dump.' }
+    $currentHash = (Get-FileHash $current).Hash
     python .\debloat.py $edited --list
     if ($LASTEXITCODE -ne 0) { throw 'Invalid edit.' }
     $targetHash = (Get-FileHash $edited).Hash
@@ -181,6 +188,11 @@ asterisk key (`*`) for reading and writing. Do not run this on another model.
         throw 'Verification failed. Stop and keep all files.'
     }
     Write-Output 'Verified all 4 MiB.'
+    if ((Get-FileHash $current).Hash -ne $currentHash) { throw 'Backup changed. Check files manually.' }
+    $name = 'original.bin'
+    if (Test-Path .\backups\original.bin) { $name = "previous-$(Get-Date -Format yyyyMMdd-HHmmss-ffffff).bin" }
+    Rename-Item -LiteralPath $current -NewName $name
+    Write-Output "Pre-write backup: backups\$name"
 }
 ```
 

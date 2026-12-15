@@ -137,7 +137,8 @@ def main(default_language="en"):
                         help=t("Restore only if the original menu has more entries",
                                "Restaura solo si el menú original tiene más entradas"))
     parser.add_argument("-o", "--output", "-s", "--salida", dest="salida", type=Path,
-                        metavar=t("FILE", "ARCHIVO"), help=t("New output file", "Archivo nuevo de destino"))
+                        metavar=t("FILE", "ARCHIVO"), help=t("Output (backups/current.bin defaults to out/edited.bin)",
+                                                           "Salida (backups/current.bin genera out/edited.bin)"))
     parser.add_argument("--list", "--listar", dest="listar", action="store_true",
                         help=t("List apps without writing", "Mostrar sin escribir"))
     parser.add_argument("--hide", "--ocultar", dest="ocultar", metavar="IDs",
@@ -160,8 +161,17 @@ def main(default_language="en"):
     if args.listar and (args.ocultar is not None or args.show is not None or args.salida):
         parser.error(t("Use --list without editing options", "Usa --listar sin opciones de edición"))
     source = args.firmware
-    target = args.salida or (Path("out/edited.bin") if args.original else
-                             Path("out/restored.bin") if args.restore else source.with_name(source.stem + "-mod.bin"))
+    standard = source.name == "current.bin" and source.parent.name == "backups"
+    if args.salida:
+        target = args.salida
+    elif args.restore:
+        target = Path("out/restored.bin")
+    elif standard:
+        target = source.parent.parent / "out" / "edited.bin"
+    elif args.original:
+        target = Path("out/edited.bin")
+    else:
+        target = source.with_name(source.stem + "-mod.bin")
     try:
         image = read_image(source)
         missing = set()
@@ -224,7 +234,7 @@ def main(default_language="en"):
         prompt = t("Save? [y/N] ", "¿Guardar? [s/N] ")
         if interactive and input(prompt).strip().lower() != t("y", "s"):
             return
-        if (args.restore or args.original) and not args.salida:
+        if (standard or args.restore or args.original) and not args.salida:
             target.parent.mkdir(exist_ok=True)
         output = target.open("xb")
         try:

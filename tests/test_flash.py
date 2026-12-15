@@ -1,4 +1,8 @@
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch as mock_patch
 
 from debloat import edit_apps, menus, patch
@@ -28,6 +32,44 @@ class FlashTests(unittest.TestCase):
         self.original = sample((28, 10, 1, 33))
         self.edited = patch(self.original, {33, 28})
         self.phone = Phone(self.original)
+
+    def test_backup_lifecycle(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        current = root / "backups/current.bin"
+        original = current.with_name("original.bin")
+        edited = root / "out/edited.bin"
+        current.parent.mkdir()
+        current.write_bytes(self.original)
+        script = Path(__file__).resolve().parents[1] / "debloat.py"
+        subprocess.run([sys.executable, script, current, "--hide", "28,33"], check=True)
+        self.assertEqual(edited.read_bytes(), self.edited)
+
+        def run(phone, answer="WRITE"):
+            with mock_patch("sys.argv", ["flash.py", str(current), str(edited)]), \
+                    mock_patch("flash.connect") as connect, mock_patch("builtins.input", return_value=answer):
+                connect.return_value.__enter__.return_value = phone
+                main()
+
+        with self.assertRaises(SystemExit):
+            run(self.phone, "no")
+        run(Phone(self.edited))
+        with self.assertRaises(SystemExit):
+            with mock_patch.object(self.phone, "write_flash"):
+                run(self.phone)
+        self.assertEqual(current.read_bytes(), self.original)
+        self.assertFalse(original.exists())
+        run(self.phone)
+        self.assertFalse(current.exists())
+        self.assertEqual(original.read_bytes(), self.original)
+        self.assertEqual(edited.read_bytes(), self.edited)
+
+        current.write_bytes(self.edited)
+        edited.write_bytes(edit_apps(self.original, self.edited, set(), {28}))
+        run(self.phone)
+        self.assertFalse(current.exists())
+        self.assertEqual(original.read_bytes(), self.original)
+        previous, = current.parent.glob("previous-*.bin")
+        self.assertEqual(previous.read_bytes(), self.edited)
 
     def test_write_and_full_readback(self):
         transfer(self.phone, self.original, self.edited)
