@@ -108,8 +108,14 @@ python .\inspect_firmware.py .\backups\original.bin --backup .\backups\copy.bin
 ## Put the edited menu back on the phone
 
 Follow [step 4 of the transfer guide](docs/DUMPING.md#4-write-the-menu-and-verify-it)
-with the same phone and the fresh backup used for this edit. The command
-reads the result back to `out\readback.bin` for comparison with `out\edited.bin`.
+with the same phone and the fresh backup used for this edit.
+
+**Enter download mode again to write the firmware.** Leave the phone off
+and unplugged while you start the PowerShell command. After you confirm
+with `WRITE` and `spd_dump` starts waiting, hold the asterisk key (`*`)
+while connecting the USB cable. Release the key when the transfer starts.
+Keep the cable connected until the command finishes comparing
+`out\readback.bin` with `out\edited.bin`.
 
 On one TA-1684, the owner confirmed that six games disappeared and Snake remained visible. The current editor reproduces that image
 byte for byte with `--hide 29,30,31,32,33,34`.

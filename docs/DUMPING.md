@@ -93,9 +93,18 @@ takes a destination address, source file offset, length and filename for
 (4 KiB each). The original hardware test verified these sectors using a
 Python prototype. The exact command below was not part of that test.
 
-With the phone disconnected, run the whole block in PowerShell. Connect while holding
-**\*** when the tool starts waiting. Keep the cable connected through the
-full readback. Do not run this command on another model.
+**Enter download mode again for the write.** The TA-1684 uses the same
+asterisk key (`*`) for reading and writing. Do not run this on another model.
+
+1. With the phone off and unplugged, remove the battery for 10 seconds.
+   Reinsert it without turning the phone on.
+2. Run the entire PowerShell block below with the phone still disconnected.
+   Review both menus. Type `WRITE` and press Enter to confirm.
+3. When `spd_dump` starts waiting, hold `*` and plug the phone into the PC.
+   The download-mode USB ID is `1782:4D00`. If WinUSB is already installed
+   for that ID, you can reuse it.
+4. Release `*` when the transfer starts. Keep the cable connected through
+   both sector writes and the full readback. Wait for the command to finish.
 
 ```powershell
 & {
