@@ -6,7 +6,7 @@ a new image. Hidden apps stay installed. No firmware is included.
 
 This guide uses **64-bit Windows and PowerShell**. The editor works offline.
 [Spreadtrum Flash](https://github.com/ilyakurdyukov/spreadtrum_flash)
-handles USB transfers separately. If you already have a complete dump, put
+handles the USB backup separately. If you already have a complete dump, put
 it in `backups\original.bin` after step 1 and skip to step 5.
 
 **Before you start**, check the model under the battery. Do not use these
@@ -19,7 +19,7 @@ identifiers. Never upload them to GitHub or send them to an agent.
 
 1. Install [Python for Windows](https://www.python.org/downloads/windows/)
    (3.11 or later). Make sure the `python` command works in a new terminal.
-   No Python packages are needed.
+   Only the optional USB writer in step 6A requires a Python package.
 2. [Download the build_simple ZIP](https://github.com/a-l-v-a-r-o/Nokia105-Debloater/archive/refs/heads/build_simple.zip)
    and extract it to a local folder. Open the folder containing `debloat.py`
    in File Explorer, type `powershell` in the address bar and press Enter.
@@ -38,11 +38,10 @@ New-Item -ItemType Directory -Force backups, out, tools
 | `backups\check.bin` | Second read for comparison |
 | `backups\original-mod.bin` | Default output of the interactive editor |
 | `out\edited.bin` | Edited image when using the explicit output path below |
-| `out\readback.bin` | Full read after writing |
 
 ## 2. Install the dumper
 
-From [Spreadtrum Flash releases](https://github.com/ilyakurdyukov/spreadtrum_flash/releases),
+From [Spreadtrum Flash 1.20260403](https://github.com/ilyakurdyukov/spreadtrum_flash/releases/tag/1.20260403),
 download **spd_dump64.zip** and **nor_fdl1.bin** from the same release.
 Extract the ZIP into `tools` and place the loader there too. No installer
 is needed. Check that the files are directly inside `tools`:
@@ -72,6 +71,9 @@ SC6531E. The T117 loader is for a different chipset.
 
 ## 4. Read the phone twice
 
+These two independent reads are an extra check. The prototype performed its
+pre-write comparison within one USB session (see step 6).
+
 Run the following block once to define a PowerShell function for this
 session. It refuses to overwrite a previous dump.
 
@@ -94,7 +96,7 @@ Read-NokiaImage .\backups\original.bin
 ```
 
 Unplug, reseat the battery and repeat with the second command. Do not
-boot the phone normally between reads or before writing.
+boot the phone normally between reads.
 
 ```powershell
 Read-NokiaImage .\backups\check.bin
@@ -151,55 +153,166 @@ original again and choose a new output name.
 python .\debloat.py .\out\edited.bin --listar
 ```
 
-## 6. Write the edited menu back to the same phone (experimental)
+## 6. Write the menu to the same phone (optional)
 
-**This is a separate hardware operation.** The two-sector approach was
-tested on one TA-1684 using a prototype. The exact
-[`spd_dump write_data` sequence](https://github.com/ilyakurdyukov/spreadtrum_flash/blob/master/spd_dump.c)
-below has not been tested on hardware. If you need a hardware-verified
-procedure, stop here. Agents should stop after step 5 unless the owner
-explicitly requests a device write.
+**Choose one method only.** Option A checks the connected phone before
+writing. Option B uses the external dumper directly and has fewer checks.
+The original Python prototype worked on one TA-1684. Neither the new
+standalone writer nor the direct command has been tested on hardware.
 
-Use only the same phone and a fresh pair of matching dumps from step 4.
-If you started with an existing file, first perform steps 2–4 in a fresh
-folder and regenerate the edit from those reads. Keep the battery charged
-and prevent the PC from sleeping. Do not erase the flash or write a full
-image. Only two 4 KiB sectors contain the menu changes for this profile.
+If you started with an existing file, first complete steps 2–5 with fresh
+backups from this phone. Do not boot the phone normally between the backup
+and the write. Keep the battery charged, prevent sleep on the PC and use
+a stable cable. Never erase the flash or use another phone's dump.
+Agents must have explicit permission from the owner before writing.
 
-With the phone unplugged, paste the **entire block** into PowerShell.
-It checks both backups and reconstructs the expected edit before starting
-the external writer. When prompted, type `WRITE` only if you intend to
-modify the phone. Once the tool is waiting, connect it while holding **\***.
-Leave the cable connected through the final read.
+Start with the phone **disconnected**. Check the two files offline:
+
+```powershell
+python .\flash_firmware.py .\backups\original.bin .\out\edited.bin
+```
+
+Check the app names and hashes. The tool reconstructs the edit from the
+original and rejects any other change. Without a flag it never opens USB.
+If any check fails, stop. The examples assume you used the explicit
+`-o` path in step 5.
+
+### Option A — Python writer (recommended)
+
+Use 64-bit Python on Windows. Keep the DLL and loader from step 2 in
+`tools`. Install [PyUSB](https://github.com/pyusb/pyusb) and download the
+[pinned SPD Dump GUI protocol module](https://github.com/mabuie-test/spd_dump_gui/blob/5bcab63d1d3292ec831646941a5b903c04a77286/spd_protocol.py)
+once. You do not need to launch the GUI.
+
+```powershell
+python -m pip install pyusb==1.3.1
+if (!(Test-Path .\tools\spd_protocol.py)) {
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/mabuie-test/spd_dump_gui/5bcab63d1d3292ec831646941a5b903c04a77286/spd_protocol.py' -OutFile .\tools\spd_protocol.py
+}
+```
+
+The writer verifies the protocol module, loader and DLL against the
+versions used by the prototype. If a hash differs, check your downloads.
+
+**Optional USB comparison.** This loads the NOR loader into RAM and reads
+the phone twice without writing flash. Run the command, then hold **\***
+and plug in the powered-off phone when prompted. Release the key once
+reading starts. After the command exits, unplug and reseat the battery.
+
+```powershell
+python .\flash_firmware.py .\backups\original.bin .\out\edited.bin --check-device
+```
+
+**Apply the edit.** Start disconnected. Run the following command and
+review the app names. Type `WRITE` to confirm. When prompted, hold **\***
+and connect the powered-off phone within 60 seconds.
+
+```powershell
+python .\flash_firmware.py .\backups\original.bin .\out\edited.bin --write
+```
+
+The writer checks the chip ID and repeats both full reads in the same
+session. If the phone already matches the target, it skips writing. If
+either read differs from the original otherwise, it stops. Make a new
+backup and regenerate the edit if the phone has changed since step 4.
+
+Each changed menu sector is verified immediately. Wait for
+`Verified all 4 MiB against the edited image.` and for the process to exit.
+Verification happens in memory. Skip option B and continue to step 7.
+
+### Option B — Direct spd_dump commands (experimental)
+
+This method uses the [external command-line tool](https://github.com/ilyakurdyukov/spreadtrum_flash/blob/master/spd_dump.c)
+from step 2. It does **not** check the live chip ID against the tested ID,
+compare the phone in the same session before writing, or verify each sector
+separately. Use option A if you need those checks.
+
+Take one last independent read with the function from step 4. Connect
+while holding **\***, then unplug after the read and reseat the battery.
+Keep the phone off. Do not switch phones or cables.
+
+```powershell
+Read-NokiaImage .\backups\before-write.bin
+```
+
+Run the entire block together. It checks all three backups and the edit,
+then asks for confirmation. After typing `WRITE`, connect while holding
+**\*** when the dumper starts waiting. Keep the cable connected until the
+full readback has finished.
 
 ```powershell
 & {
+    $ErrorActionPreference = 'Stop'
     $original = '.\backups\original.bin'
     $edited = '.\out\edited.bin'
     $readback = '.\out\readback.bin'
     if (Test-Path $readback) { throw 'Readback file already exists.' }
-    if ((Get-FileHash $original).Hash -ne (Get-FileHash .\backups\check.bin).Hash) {
-        throw 'Backups differ. Stop.'
+    $hash = (Get-FileHash $original).Hash
+    foreach ($copy in '.\backups\check.bin', '.\backups\before-write.bin') {
+        if ((Get-FileHash $copy).Hash -ne $hash) { throw 'Backups differ. Stop.' }
     }
-    python -c "from pathlib import Path; from debloat import menus, patch; import sys; a,b=[Path(p).read_bytes() for p in sys.argv[1:]]; hidden=set(menus(a)[0])-set(menus(b)[0]); sys.exit(0 if patch(a,hidden)==b else 1)" $original $edited
-    if ($LASTEXITCODE -ne 0) { throw 'Unexpected changes. Stop.' }
+    python .\flash_firmware.py $original $edited
+    if ($LASTEXITCODE -ne 0) { throw 'Invalid edit. Stop.' }
+    $targetHash = (Get-FileHash $edited).Hash
     if ((Read-Host 'Type WRITE to update this phone') -cne 'WRITE') { return }
     .\tools\spd_dump.exe --wait 60 end_data 0 fdl .\tools\nor_fdl1.bin 0x40004000 end_data 1 `
         write_data fw+0x3B1000 0x3B1000 0x1000 $edited `
         write_data fw+0x3D8000 0x3D8000 0x1000 $edited `
         read_flash 0x80000003 0 0x400000 $readback
-    if ($LASTEXITCODE -ne 0 -or (Get-FileHash $readback).Hash -ne (Get-FileHash $edited).Hash) {
+    if ($LASTEXITCODE -ne 0 -or (Get-FileHash $readback).Hash -ne $targetHash) {
         throw 'Write or verification failed. Stop and keep all files.'
     }
     Write-Output 'Verified. The full readback matches the edited image.'
 }
 ```
 
-Only after verification succeeds, disconnect, reseat the battery, power on
-and check the menu. If the write fails or the readback differs, preserve
-the original, the readback and the tool log. Do not retry blindly or flash
-another phone's backup. A matching readback verifies the bytes, but does
-not guarantee the phone will boot.
+## 7. Check the result
+
+After successful verification, unplug the phone, reseat the battery, power
+on and check the menu. If a write starts and fails, preserve the files and
+terminal output. Do not retry blindly, switch methods or use a partial dump.
+This release has no recovery mode. Matching bytes alone cannot guarantee
+that the phone will boot.
+
+## Hardware test record (original prototype)
+
+1. The prototype checked the SHA-256 of the original 4 MiB dump against
+   the known backup for that phone. It also checked the expected menu
+   layout. The test removed IDs 29–34 and kept Snake (28).
+2. The local script `menu_snake.py` rebuilt the active order, grid, count
+   and default menu, adjusted the four checksums and saved
+   `TA1684-con-Snake.bin`. It also compared a separate build without any
+   games against the image used in the emulator.
+3. The prototype's write mode was `python menu_snake.py --aplicar`.
+   Its USB adapter in `restaurar.py` used [PyUSB](https://github.com/pyusb/pyusb),
+   libusb and the [SPD Dump GUI protocol module](https://github.com/mabuie-test/spd_dump_gui/blob/5bcab63d1d3292ec831646941a5b903c04a77286/spd_protocol.py).
+   For a fresh connection it loaded the NOR loader and checked chip ID
+   `0x65620001`. It could also reuse an open session with
+   `--sesion-abierta`. The test notes do not identify which mode was used.
+4. Before writing, the prototype read the entire flash twice. Both reads
+   had to match each other and the expected original. If the target was
+   already present, it skipped writing.
+5. The prototype called `write_flash` for each changed 4 KiB sector and
+   immediately read that sector back for a byte-by-byte comparison.
+
+   | Offset in the dump | Contents |
+   | --- | --- |
+   | `0x3B1000` | Active order, grid and visible count |
+   | `0x3D8000` | Default menu |
+
+6. Before closing the USB session, the prototype read all 4 MiB again
+   and compared them with the edited image. The owner then confirmed on
+   the phone that Snake remained visible and the six other games were gone.
+
+### What else has been checked?
+
+| Check | Evidence and limits |
+| --- | --- |
+| USB backup | A full physical backup matched the original byte for byte. The original reader checked the loader hash and file length and used a timestamped filename. Step 4 uses a different PowerShell wrapper and two separate connections. That exact sequence has not been tested end to end. |
+| Offline editor | On the original dump, selecting IDs 29–34 in the current editor reproduces the prototype image byte for byte. Only the two sectors above differ from the original. |
+| Emulator | Removing IDs 28–34 reproduces the separate emulator image byte for byte. The physical test kept Snake. |
+| Later USB backup | Both menu sectors still matched the edited image. Eleven other sectors differed. The cause was not established. A later dump cannot substitute for the immediate full readback after writing. |
+| Other selections and recovery | Automated tests cover reordered menus and invalid input. Other app selections, restoring the original, interrupted writes and a second handset have not been verified on hardware. |
 
 ## Development
 
