@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch as mock_patch
 
-from debloat import patch
+from debloat import patch, restore_apps
 from flash import FLASH_SIZE, main, transfer
 from test_debloat import sample
 
@@ -54,6 +54,47 @@ class FlashTests(unittest.TestCase):
         self.phone.writes.clear()
         transfer(self.phone, self.original, self.edited, restore=True)
         self.assertFalse(self.phone.writes)
+
+    def test_partial_restore_from_post_boot_dump(self):
+        edited = bytearray(self.edited)
+        edited[0x38F000] ^= 1
+        partial = restore_apps(self.original, edited, {28})
+        phone = Phone(edited)
+        phone.data[0x3A1000] ^= 1
+        expected = bytearray(patch(self.original, {33}))
+        expected[0x38F000] ^= 1
+        expected[0x3A1000] ^= 1
+        transfer(phone, self.original, edited, partial=partial)
+        self.assertEqual(phone.data, expected)
+        self.assertEqual(phone.writes, [(0x3B1000, 4096), (0x3D8000, 4096)])
+        self.assertEqual(phone.reads[-1], (0, FLASH_SIZE))
+        phone.writes.clear()
+        transfer(phone, self.original, edited, partial=partial)
+        self.assertFalse(phone.writes)
+
+    def test_partial_restore_rejects_tampering_and_unexpected_phone(self):
+        partial = restore_apps(self.original, self.edited, {28})
+        for offset in (0, 0x3B1000, 0x3D8522):
+            bad = bytearray(partial)
+            bad[offset] ^= 1
+            with self.assertRaises(ValueError):
+                transfer(self.phone, self.original, self.edited, partial=bad)
+        self.assertFalse(self.phone.reads)
+        self.phone.data[:] = self.edited
+        self.phone.data[0x3D8000] ^= 1
+        with self.assertRaises(ValueError):
+            transfer(self.phone, self.original, self.edited, partial=partial)
+        self.assertFalse(self.phone.writes)
+
+    def test_partial_restore_command(self):
+        partial = restore_apps(self.original, self.edited, {33})
+        phone = Phone(self.edited)
+        with mock_patch("sys.argv", ["flash.py", "a", "b", "--restore-partial", "c"]), \
+                mock_patch("flash.read_image", side_effect=[self.original, self.edited, partial]), \
+                mock_patch("flash.connect") as connect, mock_patch("builtins.input", return_value="RESTORE"):
+            connect.return_value.__enter__.return_value = phone
+            main()
+        self.assertEqual(phone.data, partial)
 
     def test_restore_refuses_unexpected_or_partial_sectors_before_writing(self):
         for offset in (0x3B1000, 0x3D8000):

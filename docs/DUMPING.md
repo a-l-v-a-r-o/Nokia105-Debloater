@@ -224,3 +224,36 @@ the original menu restored. Other sectors retain their current contents.
 
 Restore has been tested with a simulated phone and a post-boot dump from
 one TA-1684. Physical restoration remains unverified.
+
+## 6. Restore selected apps
+
+Use the dependencies from step 4. Start with the shortened menu on the
+same TA-1684. Keep these three files separate:
+
+| File | Purpose |
+| --- | --- |
+| `backups\original.bin` | Original menu and app order before hiding apps |
+| `out\edited.bin` | Shortened image used to generate the restoration |
+| `out\restored.bin` | [Selected apps restored offline](../README.md#restore-selected-apps-to-a-new-file) |
+
+1. Switch the phone off, unplug it, remove the battery for ten seconds
+   and reinsert it. Leave the phone off.
+2. Run the command below in CMD or PowerShell. Check the names of the apps
+   to bring back. Type `RESTORE` to confirm. Any other input cancels.
+3. When prompted, hold `*` while connecting USB. Release it once the full
+   reads begin. Keep the phone connected until verification finishes.
+4. After success, unplug, reseat the battery and check the menu.
+
+```console
+python .\flash.py .\backups\original.bin .\out\edited.bin --restore-partial .\out\restored.bin
+```
+
+The writer reconstructs the selection offline and checks every byte of
+`restored.bin`. It reads the phone twice. If both menu sectors already
+match the target, it skips writing. Otherwise both must match `edited.bin`.
+It verifies each sector after writing and checks all 4 MiB against the
+expected result, preserving live data outside the menu sectors.
+
+If the phone has a different menu or verification fails, stop and keep all
+three files. Do not use the direct write fallback. Partial restoration has
+been tested with simulated hardware only.

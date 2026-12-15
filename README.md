@@ -158,9 +158,20 @@ python .\debloat.py .\backups\original.bin --restore .\out\edited.bin --show 29,
 python .\debloat.py .\out\restored.bin --list
 ```
 
-This command only creates a file. If the phone already has the shortened
-menu, `flash.py` cannot apply a partial restoration directly. Its separate
-`--restore` command below restores the entire original menu on the phone.
+### Apply the selected apps to the phone
+
+If the phone still has the shortened menu, keep all three files and follow
+the [partial restore guide](docs/DUMPING.md#6-restore-selected-apps).
+With the phone off and disconnected, run:
+
+```console
+python .\flash.py .\backups\original.bin .\out\edited.bin --restore-partial .\out\restored.bin
+```
+
+Check the names and type `RESTORE`. When prompted, hold `*` while connecting
+USB until reading begins. Wait for verification before disconnecting.
+Unselected apps stay hidden. The separate `flash.py --restore` option
+restores the entire original menu.
 
 ## Put the edited menu back on the phone
 

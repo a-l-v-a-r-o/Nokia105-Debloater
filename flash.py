@@ -7,7 +7,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from debloat import ENGLISH_APPS, menus, patch
+from debloat import ENGLISH_APPS, menus, patch, restore_apps
 from inspect_firmware import FLASH_SIZE
 
 TOOLS = Path(__file__).resolve().parent / "tools"
@@ -35,33 +35,47 @@ def validate(original, edited):
     return [ENGLISH_APPS[item] for item in active if item in hidden]
 
 
-def restore_target(current, original, edited):
+def validate_request(original, edited, partial=None):
+    if partial is None:
+        return validate(original, edited)
+    active, _ = menus(edited)
+    restored, _ = menus(partial)
+    selected = set(restored) - set(active)
+    if restore_apps(original, edited, selected) != partial:
+        raise ValueError("Unexpected changes in the restored image.")
+    return [ENGLISH_APPS[item] for item in restored if item in selected]
+
+
+def restore_target(current, target_menu, edited):
     """Keep live data outside the two verified menu sectors."""
     menus(current)
     sectors = [slice(offset, offset + SECTOR) for offset in OFFSETS]
-    if all(current[s] == original[s] for s in sectors):
+    if all(current[s] == target_menu[s] for s in sectors):
         return current
     if any(current[s] != edited[s] for s in sectors):
         raise ValueError("Menu sectors differ from the saved edit. Restore refused.")
     target = bytearray(current)
     for sector in sectors:
-        target[sector] = original[sector]
+        target[sector] = target_menu[sector]
     return bytes(target)
 
 
-def transfer(phone, before, after, *, restore=False):
+def transfer(phone, before, after, *, restore=False, partial=None):
     """Apply or undo a verified debloat.py edit on the matching handset."""
-    validate(before, after)
+    if restore and partial is not None:
+        raise ValueError("Choose either full or partial restoration.")
+    validate_request(before, after, partial)
     print("Reading the full flash twice. Keep the phone connected.", flush=True)
     current = phone.read(0, FLASH_SIZE)
     if phone.read(0, FLASH_SIZE) != current:
         raise ValueError("Inconsistent device reads.")
-    if restore:
-        after = restore_target(current, before, after)
+    restoring = restore or partial is not None
+    if restoring:
+        after = restore_target(current, before if restore else partial, after)
     if current == after:
         print("Already at the requested menu. No sectors written.")
         return
-    if not restore and current != before:
+    if not restoring and current != before:
         raise ValueError("Device differs from the original backup. Stop and check the backup.")
 
     for offset in OFFSETS:
@@ -147,21 +161,26 @@ def read_image(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--restore", action="store_true",
-                        help="Restore the original menu, keeping the same file order")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--restore", action="store_true", help="Restore the full original menu")
+    mode.add_argument("--restore-partial", type=Path, metavar="RESTORED",
+                      help="Apply selected apps from the file created by debloat.py --restore")
     parser.add_argument("original", type=Path, help="Original 4 MiB backup from this phone")
     parser.add_argument("edited", type=Path, help="Edited copy saved by debloat.py")
     args = parser.parse_args()
     try:
         before = read_image(args.original)
         after = read_image(args.edited)
-        print("Apps to restore:" if args.restore else "Apps to hide:", ", ".join(validate(before, after)))
+        partial = read_image(args.restore_partial) if args.restore_partial else None
+        restoring = args.restore or partial is not None
+        names = validate_request(before, after, partial)
+        print("Apps to restore:" if restoring else "Apps to hide:", ", ".join(names))
         print("Keep your backup. Interrupting a write may prevent booting.")
-        confirmation = "RESTORE" if args.restore else "WRITE"
+        confirmation = "RESTORE" if restoring else "WRITE"
         if input(f"Type {confirmation} to continue: ") != confirmation:
             parser.exit(1, "Cancelled before USB access.\n")
         with connect() as phone:
-            transfer(phone, before, after, restore=args.restore)
+            transfer(phone, before, after, restore=args.restore, partial=partial)
     except (OSError, ValueError, RuntimeError, ImportError, KeyboardInterrupt, EOFError) as error:
         parser.exit(1, f"Stopped: {error or 'interrupted'}. Keep your backups. "
                     "If writing started, do not retry blindly.\n")
