@@ -247,3 +247,6 @@ vendor/
 emu_lib/
 nokia105-emu/
 spd_dump_gui/
+
+# Documentación interna de trabajo
+/PLAN-INTERNO.md
