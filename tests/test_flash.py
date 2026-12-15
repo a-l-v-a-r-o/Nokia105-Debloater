@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch as mock_patch
 
-from debloat import patch, restore_apps
+from debloat import edit_apps, menus, patch, restore_apps
 from flash import FLASH_SIZE, main, transfer
 from test_debloat import sample
 
@@ -41,6 +41,31 @@ class FlashTests(unittest.TestCase):
         self.phone.data[:] = self.edited
         transfer(self.phone, self.original, self.edited)
         self.assertFalse(self.phone.writes)
+
+    def test_successive_mixed_edits_and_full_restore(self):
+        phone = Phone(self.edited)
+        for hide, show in [({1}, {28}), ({28}, {33}), (set(), {1, 28})]:
+            phone.data[0x38F000] += 1
+            current = bytes(phone.data)
+            edited = edit_apps(self.original, current, hide, show)
+            transfer(phone, current, edited)
+            self.assertEqual(phone.data, edited)
+            self.assertEqual(phone.data[0x38F000], current[0x38F000])
+        self.assertEqual(menus(phone.data), menus(self.original))
+
+    def test_mixed_edits_refuse_invalid_changes(self):
+        current = patch(self.original, {28})
+        valid = edit_apps(self.original, current, {1}, {28})
+        phone = Phone(current)
+        for offset in (0x38F000, 0x3B15D6, 0x3D8001):
+            bad = bytearray(valid)
+            bad[offset] ^= 1
+            with self.assertRaises(ValueError):
+                transfer(phone, current, bad)
+        with self.assertRaises(ValueError):
+            transfer(phone, current, sample((1, 10, 28, 33)))
+        self.assertFalse(phone.reads)
+        self.assertFalse(phone.writes)
 
     def test_restore_after_boot_preserves_live_data(self):
         self.phone.data[:] = self.edited

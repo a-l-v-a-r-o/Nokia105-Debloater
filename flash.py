@@ -7,7 +7,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from debloat import ENGLISH_APPS, menus, patch, restore_apps
+from debloat import ENGLISH_APPS, encode_menu, menus, patch, restore_apps
 from inspect_firmware import FLASH_SIZE
 
 TOOLS = Path(__file__).resolve().parent / "tools"
@@ -35,15 +35,34 @@ def validate(original, edited):
     return [ENGLISH_APPS[item] for item in active if item in hidden]
 
 
-def validate_request(original, edited, partial=None):
+def validate_request(original, edited, partial=None, *, restore=False):
+    if restore:
+        return [], validate(original, edited)
     if partial is None:
-        return validate(original, edited)
+        active, defaults = menus(original)
+        target, preset = menus(edited)
+        hide = set(active) - set(target)
+        show = set(target) - set(active)
+        if not show:
+            return validate(original, edited), []
+        # Both menus must retain the order of every unchanged entry.
+        if not (hide | show) <= ENGLISH_APPS.keys():
+            raise ValueError("Unknown menu entries cannot change.")
+        if set(preset) - set(defaults) != show or set(defaults) - set(preset) != hide:
+            raise ValueError("Active and default menu changes disagree.")
+        for old, new in ((active, target), (defaults, preset)):
+            if [i for i in old if i not in hide] != [i for i in new if i not in show]:
+                raise ValueError("Unexpected menu reordering.")
+        if encode_menu(original, target, preset) != edited:
+            raise ValueError("Unexpected data or invalid menu checksums.")
+        return ([ENGLISH_APPS[i] for i in active if i in hide],
+                [ENGLISH_APPS[i] for i in target if i in show])
     active, _ = menus(edited)
     restored, _ = menus(partial)
     selected = set(restored) - set(active)
     if restore_apps(original, edited, selected) != partial:
         raise ValueError("Unexpected changes in the restored image.")
-    return [ENGLISH_APPS[item] for item in restored if item in selected]
+    return [], [ENGLISH_APPS[item] for item in restored if item in selected]
 
 
 def restore_target(current, target_menu, edited):
@@ -64,7 +83,7 @@ def transfer(phone, before, after, *, restore=False, partial=None):
     """Apply or undo a verified debloat.py edit on the matching handset."""
     if restore and partial is not None:
         raise ValueError("Choose either full or partial restoration.")
-    validate_request(before, after, partial)
+    validate_request(before, after, partial, restore=restore)
     print("Reading the full flash twice. Keep the phone connected.", flush=True)
     current = phone.read(0, FLASH_SIZE)
     if phone.read(0, FLASH_SIZE) != current:
@@ -165,7 +184,7 @@ def main():
     mode.add_argument("--restore", action="store_true", help="Restore the full original menu")
     mode.add_argument("--restore-partial", type=Path, metavar="RESTORED",
                       help="Apply selected apps from the file created by debloat.py --restore")
-    parser.add_argument("original", type=Path, help="Original 4 MiB backup from this phone")
+    parser.add_argument("original", type=Path, metavar="current", help="Fresh phone dump (original backup for --restore)")
     parser.add_argument("edited", type=Path, help="Edited copy saved by debloat.py")
     args = parser.parse_args()
     try:
@@ -173,8 +192,11 @@ def main():
         after = read_image(args.edited)
         partial = read_image(args.restore_partial) if args.restore_partial else None
         restoring = args.restore or partial is not None
-        names = validate_request(before, after, partial)
-        print("Apps to restore:" if restoring else "Apps to hide:", ", ".join(names))
+        hide, show = validate_request(before, after, partial, restore=args.restore)
+        if hide:
+            print("Apps to hide:", ", ".join(hide))
+        if show:
+            print("Apps to restore:", ", ".join(show))
         print("Keep your backup. Interrupting a write may prevent booting.")
         confirmation = "RESTORE" if restoring else "WRITE"
         if input(f"Type {confirmation} to continue: ") != confirmation:

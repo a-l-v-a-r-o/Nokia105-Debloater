@@ -83,6 +83,45 @@ class MenuTests(unittest.TestCase):
             self.assertIn("Snake", run("inspeccionar.py", target).stdout)
             self.assertEqual(source.read_bytes(), sample())
 
+    def test_universal_editor(self):
+        script = Path(__file__).resolve().parents[1] / "debloat.py"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            original = sample((28, 10, 33, 1))
+            current = bytearray(patch(original, {28, 33}))
+            current[0x38F000] = 123
+            (root / "current.bin").write_bytes(current)
+            (root / "original.bin").write_bytes(original)
+
+            def run(*options, answers=""):
+                return subprocess.run(
+                    [sys.executable, script, "current.bin", "--original", "original.bin", *options],
+                    cwd=root, input=answers, capture_output=True, text=True)
+
+            preview = run("--list")
+            self.assertIn("[ ] Snake", preview.stdout)
+            self.assertIn("[x] Call logs", preview.stdout)
+            for options in (("--hide", "28"), ("--show", "1"), ("--hide", "10"),
+                            ("--hide", "1", "--show", "1"), ("--restore-all", "--hide", "1")):
+                self.assertNotEqual(run(*options).returncode, 0)
+            self.assertEqual(run(answers="1,28\nn\n").returncode, 0)
+            self.assertFalse((root / "out").exists())
+            expected = bytearray(patch(original, {1, 33}))
+            expected[0x38F000] = 123
+            result = run(answers="1,28\ny\n")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((root / "out/edited.bin").read_bytes(), expected)
+            self.assertNotEqual(run("--restore-all").returncode, 0)
+            self.assertEqual(run("--hide", "1", "--show", "28", "-o", "auto.bin").returncode, 0)
+            self.assertEqual((root / "auto.bin").read_bytes(), expected)
+            self.assertEqual(run("--restore-all", "-o", "all.bin").returncode, 0)
+            self.assertEqual(menus((root / "all.bin").read_bytes()), menus(original))
+            self.assertEqual((root / "current.bin").read_bytes(), current)
+            self.assertEqual((root / "original.bin").read_bytes(), original)
+            # A restored app in the wrong position contradicts the reference.
+            (root / "current.bin").write_bytes(sample((10, 28, 33, 1)))
+            self.assertNotEqual(run("--list").returncode, 0)
+
     def test_selective_restore(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

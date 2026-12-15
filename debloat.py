@@ -39,6 +39,11 @@ def patch(image, hidden):
     if not any(i in APPS for i in remaining):
         raise FirmwareError("Keep at least one recognized app visible", "Deja al menos una aplicación conocida en el menú")
     preset = tuple(i for i in defaults if i not in hidden)
+    return encode_menu(image, remaining, preset)
+
+
+def encode_menu(image, remaining, preset):
+    """Rebuild the four menu records, preserving every other byte."""
     result = bytearray(image)
 
     def replace(offset, data):
@@ -84,18 +89,31 @@ def missing_apps(original, edited):
     return missing
 
 
-def restore_apps(original, edited, selected):
-    missing = set(missing_apps(original, edited))
-    if not selected or not selected <= missing:
-        raise FirmwareError("Select only missing apps.", "Selecciona solo aplicaciones ausentes.")
-    hidden = missing - selected
+def edit_apps(original, current, hide, show):
+    missing = set(missing_apps(original, current))
+    visible, _ = menus(current)
+    if not show <= missing:
+        raise FirmwareError("Select only missing apps to show.", "Selecciona solo aplicaciones ausentes.")
+    if not hide <= (set(visible) & APPS.keys()):
+        raise FirmwareError("Only visible, known apps can be hidden.", "Solo puedes ocultar apps visibles conocidas.")
+    if not hide and not show:
+        raise FirmwareError("No apps selected.", "No se han seleccionado aplicaciones.")
+    hidden = (missing - show) | hide
     reference = patch(original, hidden) if hidden else original
-    result = bytearray(edited)
-    for record in MENU_RECORDS:
-        result[record] = reference[record]
-    if menus(result) != menus(reference):
-        raise FirmwareError("Menu verification failed.", "No se pudo verificar el menú.")
-    return bytes(result)
+    return encode_menu(current, *menus(reference))
+
+
+def restore_apps(original, edited, selected):
+    return edit_apps(original, edited, set(), selected)
+
+
+def parse_ids(value):
+    if value is None:
+        return set()
+    try:
+        return {int(item) for item in value.split(",")}
+    except ValueError:
+        raise FirmwareError("Enter comma-separated IDs", "Introduce IDs separados por comas") from None
 
 
 def read_image(path):
@@ -108,6 +126,11 @@ def main(default_language="en"):
                         "Oculta o restaura aplicaciones en una copia local del Nokia 105 TA-1684.", default_language)
     t = parser.text
     labels = t(ENGLISH_APPS, APPS)
+    parser.add_argument("--original", type=Path, metavar="FILE",
+                        help=t("Use the original menu to toggle visibility in the current dump",
+                               "Usa el menú original para cambiar la visibilidad en la copia actual"))
+    parser.add_argument("--restore-all", "--restaurar-todo", action="store_true",
+                        help=t("Show all original apps without prompting", "Recupera todas las apps sin preguntar"))
     parser.add_argument("-o", "--output", "-s", "--salida", dest="salida", type=Path,
                         metavar=t("FILE", "ARCHIVO"), help=t("New output file", "Archivo nuevo de destino"))
     parser.add_argument("--list", "--listar", dest="listar", action="store_true",
@@ -118,20 +141,31 @@ def main(default_language="en"):
                         help=t("Compare the original with this edit and restore apps to out/restored.bin",
                                "Compara el original con esta edición y restaura apps en out/restored.bin"))
     parser.add_argument("--show", "--mostrar", metavar="IDs",
-                        help=t("With --restore, restore comma-separated IDs without prompting",
-                               "Con --restaurar, recupera los IDs separados por comas sin preguntar"))
+                        help=t("Show hidden IDs with --original or --restore",
+                               "Recupera IDs ocultos con --original o --restaurar"))
     args = parser.parse_args()
     if args.restore and args.ocultar is not None:
         parser.error(t("Cannot hide and restore together", "No se puede ocultar y restaurar a la vez"))
-    if args.show is not None and not args.restore:
-        parser.error(t("--show requires --restore", "--mostrar requiere --restaurar"))
+    if args.original and args.restore:
+        parser.error(t("Choose --original or --restore", "Elige --original o --restaurar"))
+    if args.restore_all and (not args.original or args.listar or args.show is not None or args.ocultar is not None):
+        parser.error(t("Use --restore-all with --original alone", "Usa --restaurar-todo solo con --original"))
+    if args.show is not None and not (args.restore or args.original):
+        parser.error(t("--show requires --original or --restore", "--mostrar requiere --original o --restaurar"))
     if args.listar and (args.ocultar is not None or args.show is not None or args.salida):
         parser.error(t("Use --list without editing options", "Usa --listar sin opciones de edición"))
     source = args.firmware
-    target = args.salida or (Path("out/restored.bin") if args.restore else source.with_name(source.stem + "-mod.bin"))
+    target = args.salida or (Path("out/edited.bin") if args.original else
+                             Path("out/restored.bin") if args.restore else source.with_name(source.stem + "-mod.bin"))
     try:
         image = read_image(source)
-        if args.restore:
+        missing = set()
+        if args.original:
+            original = read_image(args.original)
+            missing = set(missing_apps(original, image))
+            active, _ = menus(original)
+            print(t("[x] visible  [ ] hidden", "[x] visible  [ ] oculta"))
+        elif args.restore:
             edited = read_image(args.restore)
             active = missing_apps(image, edited)
             if not active:
@@ -143,34 +177,43 @@ def main(default_language="en"):
         print("TA-1684 · 21.04.17.00\nID  " + t("Application", "Aplicación"))
         for item in active:
             if item in APPS:
-                print(f"{item:2}  {labels[item]}")
+                mark = ("[ ] " if item in missing else "[x] ") if args.original else ""
+                print(f"{item:2}  {mark}{labels[item]}")
             else:
                 print(f"{item:2}  " + t("[Unknown, kept]", "[Sin identificar, se conserva]"))
         if args.listar:
             return
-        selection = args.show if args.restore else args.ocultar
-        interactive = selection is None
+        interactive = args.show is None and args.ocultar is None and not args.restore_all
         if interactive:
             action = t("IDs to restore", "IDs a restaurar") if args.restore else t("IDs to hide", "IDs a ocultar")
+            if args.original:
+                action = t("IDs to toggle", "IDs para cambiar la visibilidad")
             selection = input(action + t(", separated by commas (Enter cancels): ", " separados por comas (Intro cancela): "))
             if not selection.strip():
                 return
-        try:
-            selected = {int(value) for value in selection.split(",")}
-        except ValueError:
-            raise FirmwareError("Enter comma-separated IDs", "Introduce IDs separados por comas") from None
-        if args.restore:
-            modified = restore_apps(image, edited, selected)
-            action = t("Restore:", "Restaurar:")
+            selected = parse_ids(selection)
+            show = selected if args.restore else selected & missing
+            hide = selected - show
         else:
-            modified = patch(image, selected)
-            action = t("Hide:", "Ocultar:")
-        print(action, ", ".join(labels[i] for i in active if i in selected))
+            hide = parse_ids(args.ocultar)
+            show = missing if args.restore_all else parse_ids(args.show)
+        if args.original:
+            if args.restore_all and not missing:
+                print(t("No apps to restore.", "No hay aplicaciones que restaurar."))
+                return
+            modified = edit_apps(original, image, hide, show)
+        elif args.restore:
+            modified = restore_apps(image, edited, show)
+        else:
+            modified = patch(image, hide)
+        for action, ids in ((t("Hide:", "Ocultar:"), hide), (t("Restore:", "Restaurar:"), show)):
+            if ids:
+                print(action, ", ".join(labels[i] for i in active if i in ids))
         print(t("Output:", "Destino:"), target)
         prompt = t("Save? [y/N] ", "¿Guardar? [s/N] ")
         if interactive and input(prompt).strip().lower() != t("y", "s"):
             return
-        if args.restore and not args.salida:
+        if (args.restore or args.original) and not args.salida:
             target.parent.mkdir(exist_ok=True)
         output = target.open("xb")
         try:
