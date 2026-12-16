@@ -247,6 +247,7 @@ vendor/
 emu_lib/
 nokia105-emu/
 spd_dump_gui/
+/tools/spd_protocol.py
 
 # Documentación interna de trabajo
 /PLAN-INTERNO.md

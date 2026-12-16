@@ -1,20 +1,20 @@
 # Nokia105-Debloater
 
-Hide apps on a **Nokia 105 (2024), TA-1684, firmware 21.04.17.00**.
+Hide unwanted apps on a **Nokia 105 (2024), TA-1684, firmware 21.04.17.00**.
 The editor reads the menu order from your own 4 MiB flash dump and saves
 a new image. Hidden apps stay installed. No firmware is included.
 
 The editor works entirely offline. Use [spd_dump](https://github.com/ilyakurdyukov/spreadtrum_flash)
-for USB transfers. See [Dumping and writing firmware](docs/DUMPING.md)
+for backups and `flash.py` to write the edited menu. See [Dumping and writing firmware](docs/DUMPING.md)
 for Windows drivers, the boot key and both transfer commands.
 
 ## Getting started
 
 1. Install [Python for Windows](https://www.python.org/downloads/windows/)
    (3.11 or later). Make sure the `python` command works in a new terminal.
-   No Python packages are required.
-2. [Download the build_simple ZIP](https://github.com/a-l-v-a-r-o/Nokia105-Debloater/archive/refs/heads/build_simple.zip)
-   and extract it to a local folder. Open the folder containing `debloat.py`
+   The offline editor needs no extra packages. The USB writer requires PyUSB.
+2. Select the `build_simple_trasnfer` branch on GitHub, choose **Code → Download ZIP**
+   and extract it to a local folder. Open the folder containing `debloat.py` and `flash.py`
    in File Explorer.
    Open **Command Prompt (CMD)** or **PowerShell** in the same folder.
 3. Run these checks in either terminal. All Python examples below work in both.
@@ -41,110 +41,86 @@ if not exist tools mkdir tools
 New-Item -ItemType Directory -Force backups, out, tools
 ```
 
-## Where to find your firmware files
-
-Open the folder containing `debloat.py` in File Explorer. The commands in
-this guide save the **original phone dump in `backups`** and the **edited
-firmware in `out`**. Each complete image is **4 MiB (4,194,304 bytes)**.
-
-| File in the project folder | What creates it |
-| --- | --- |
-| `backups\original.bin` | `spd_dump` reads the original firmware from your phone. Keep this file unchanged. |
-| `out\edited.bin` | The editor saves your changes here when you use `--output .\out\edited.bin`. This is the file the write guide uses. |
-| `backups\original-mod.bin` | If you omit `--output`, the editor saves this file beside `original.bin` instead. |
-| `out\readback.bin` | After writing, `spd_dump` reads the phone again so the guide can verify the result. |
-
-If you saved the edit without `--output`, copy that edited file to
-`out\edited.bin` before following the write guide. If a file already
-exists there, move it aside first to avoid using an older edit.
-
 ## Get your firmware
 
-If you have a complete dump from your phone, place it in
-`backups\original.bin`. Otherwise, follow [steps 1 to 3 of the dumping guide](docs/DUMPING.md)
-to create it. Keep a second copy somewhere private. Never publish dumps,
-which may contain messages, contacts and device identifiers.
+Follow [steps 1 to 3 of the dumping guide](docs/DUMPING.md) to save a fresh
+4 MiB dump. Keep these files private. They may contain contacts and messages.
+
+| Step | File |
+| --- | --- |
+| Read the phone | `backups\current.bin` |
+| Edit the menu | `out\edited.bin` |
+| First verified write | `backups\current.bin` becomes `backups\original.bin` automatically. |
+
+Keep `original.bin` for future restores. Later writes preserve it and rename
+the latest dump to a dated `backups\previous-*.bin`. Use a separate project
+folder for each phone.
 
 ## Choose apps and save the edited firmware
 
-The editor and inspector default to **English**. Add `--lang es` to any
-command for Spanish help, app names, prompts and messages. The Spanish
-command names and long options also select Spanish. An explicit `--lang en`
-or `--lang es` takes priority for that command.
+Start in the project folder. List the apps on your phone:
 
 ```console
-python .\debloat.py .\backups\original.bin --list --lang es
-python .\inspect_firmware.py --lang es --help
+python .\debloat.py .\backups\current.bin --list
 ```
 
-### 1. List the apps on your phone
+Choose apps by **ID**. The order can differ between phones. Run the editor:
 
 ```console
-python .\debloat.py .\backups\original.bin --list
+python .\debloat.py .\backups\current.bin
 ```
 
-Use the **ID next to each app name**. Menu positions can vary across phones.
-The editor recognizes ten apps and seven games. It preserves unidentified
-entries such as IDs 10 and 11. Leave at least one recognized app visible.
-Hiding Settings removes it from the menu.
+Enter the IDs to hide, separated by commas. Review the names and press
+**y** to save or Enter to cancel. Add `--lang es` for Spanish. Unknown
+entries stay in the menu. Leave at least one recognized app visible.
 
-### 2. Save an edited copy
-
-**Interactive mode** lets you review the selection before saving.
+For example, to hide the six games below and keep Snake, use this command
+instead of the interactive editor. It saves immediately. Check that all
+six IDs appear in your list first.
 
 ```console
-python .\debloat.py .\backups\original.bin --output .\out\edited.bin
+python .\debloat.py .\backups\current.bin --hide 29,30,31,32,33,34
 ```
 
-Enter IDs separated by commas. For example, `33,30` selects Racing Attack
-and Blackjack if both appear in your list. Press Enter without IDs to cancel.
-At `Save? [y/N]`, type **y** and press Enter to save. In Spanish, type
-**s** for yes. Pressing Enter alone cancels in either language.
-
-**For scripts and agents**, skip the interactive command and use the following command.
-It saves immediately. Replace the example IDs
-with the ones you chose in step 1.
-
-```console
-python .\debloat.py .\backups\original.bin --hide 33,30 --output .\out\edited.bin
-```
-
-Both examples save `out\edited.bin`. If you omit `--output`,
-the editor saves `backups\original-mod.bin` next to the original. Existing
-files are never overwritten. To change your selection, start from the
-original and choose a new output name.
-
-### 3. Check the saved menu
+The commands above create **`out\edited.bin`** and leave the input untouched.
+If `edited.bin` already exists, the editor automatically saves the previous
+version in the same folder as `previous-edited-YYYYMMDD-HHMMSS-ffffff.bin`.
+Cancelling leaves the previous file untouched. Verify the new result:
 
 ```console
 python .\debloat.py .\out\edited.bin --list
 ```
 
-Compare this list with step 1. Only the selected apps should be missing.
-The remaining apps should still appear in the same order.
-
-### Optional verified backup
-
-To save a verified copy of your original dump, run the following command.
-
-```console
-python .\inspect_firmware.py .\backups\original.bin --backup .\backups\copy.bin
-```
-
 ## Put the edited menu back on the phone
 
 Follow [step 4 of the transfer guide](docs/DUMPING.md#4-write-the-menu-and-verify-it)
-with the same phone and the fresh backup used for this edit.
+to install the dependencies and write the menu.
 
-**Enter download mode again to write the firmware.** Leave the phone off
-and unplugged while you start the PowerShell command. After you confirm
-with `WRITE` and `spd_dump` starts waiting, hold the asterisk key (`*`)
-while connecting the USB cable. Release the key when the transfer starts.
-Keep the cable connected until the command finishes comparing
-`out\readback.bin` with `out\edited.bin`.
+```console
+python .\flash.py .\backups\current.bin .\out\edited.bin
+```
 
-On one TA-1684, the owner confirmed that six games disappeared and Snake remained visible. The current editor reproduces that image
-byte for byte with `--hide 29,30,31,32,33,34`.
+Review the changes and type `WRITE` with the phone off and disconnected.
+Hold `*` while connecting USB until reading begins. Keep the cable connected
+through verification. If the phone has changed, take a fresh dump and edit it again.
+
+After verification, `flash.py` prints the backup path. If it skips the write,
+you cancel or verification fails, `current.bin` stays in place.
+
+## Optional: restore hidden apps
+
+Restoration is available only when the original menu has **more entries**
+than the current menu and the two menus are compatible. With an equal or
+shorter original list, you can still hide apps from the current menu.
+
+```console
+python .\debloat.py .\backups\current.bin --original .\backups\original.bin
+```
+
+Enter IDs to toggle visibility. `[x]` means visible and `[ ]` means hidden.
+For a non-interactive edit, add `--show 29,30` to restore selected apps,
+or `--restore-all` to restore all missing apps. If a new `out\edited.bin`
+was created, use the same write command above. See [restore details](docs/DUMPING.md#5-optional-restore-hidden-apps).
 
 ## Development
 
