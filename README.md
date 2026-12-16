@@ -48,6 +48,7 @@ Follow [steps 1 to 3 of the dumping guide](docs/DUMPING.md) to save a fresh
 | Step | File |
 | --- | --- |
 | Read the phone | `backups\current.bin` |
+| Read again while `current.bin` exists | The dumping guide archives the previous dump as `backups\previous-edited-HHmmss-DDMMYYYY.bin` after a successful read. |
 | Edit the menu | `out\edited.bin` |
 | First verified write | `backups\current.bin` becomes `backups\original.bin` automatically. |
 

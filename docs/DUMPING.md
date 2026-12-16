@@ -65,17 +65,34 @@ powershell.exe -NoProfile
 Stay in PowerShell through step 4. Type `exit` afterwards to return to CMD.
 You can run the Python editor in either shell.
 
-Start with the phone unplugged. Use a new backup filename if one already
-exists. Run the command first, then connect while holding **\*** as above.
+Start with the phone unplugged. Run the block first, then connect while
+holding **\*** as above.
 Release the key when the transfer starts. Wait for the command to finish.
+
+The block reads into a temporary file first. Once the dumper succeeds and
+the file is exactly 4 MiB, the previous `backups\current.bin` is archived
+as `backups\previous-edited-HHmmss-DDMMYYYY.bin`. The new dump takes its
+place. A failed or incomplete read leaves the existing dump untouched.
 
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    if (Test-Path .\backups\current.bin) { throw 'Move the previous backup to a safe place first.' }
-    .\tools\spd_dump.exe --wait 600 end_data 0 fdl .\tools\nor_fdl1.bin 0x40004000 read_flash 0x80000003 0 0x400000 .\backups\current.bin
-    if ($LASTEXITCODE -ne 0 -or (Get-Item .\backups\current.bin).Length -ne 4194304) { throw 'Incomplete dump. Stop.' }
-    Get-FileHash .\backups\current.bin
+    $folder = (Resolve-Path .\backups).Path
+    $current = Join-Path $folder 'current.bin'
+    $temp = Join-Path $folder "dump-$([guid]::NewGuid()).partial"
+    .\tools\spd_dump.exe --wait 600 end_data 0 fdl .\tools\nor_fdl1.bin 0x40004000 read_flash 0x80000003 0 0x400000 $temp
+    if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $temp).Length -ne 4194304) {
+        throw "Incomplete dump. Do not use $temp"
+    }
+    if (Test-Path -LiteralPath $current -PathType Leaf) {
+        $archive = Join-Path $folder "previous-edited-$(Get-Date -Format HHmmss-ddMMyyyy).bin"
+        if (Test-Path -LiteralPath $archive) { throw "Archive exists. New dump kept at $temp" }
+        [IO.File]::Replace($temp, $current, $archive)
+        Write-Output "Previous dump: $archive"
+    } else {
+        [IO.File]::Move($temp, $current)
+    }
+    Get-FileHash -LiteralPath $current
 }
 ```
 
