@@ -13,11 +13,10 @@ for Windows drivers, the boot key and both transfer commands.
 1. Install [Python for Windows](https://www.python.org/downloads/windows/)
    (3.11 or later). Make sure the `python` command works in a new terminal.
    The offline editor needs no extra packages. The USB writer requires PyUSB.
-2. Select the `build_simple_trasnfer` branch on GitHub, choose **Code → Download ZIP**
-   and extract it to a local folder. Open the folder containing `debloat.py` and `flash.py`
-   in File Explorer.
+2. Choose **Code → Download ZIP** and extract it to a local folder.
+   Open the folder containing `debloat.py` and `flash.py` in File Explorer.
    Open **Command Prompt (CMD)** or **PowerShell** in the same folder.
-3. Run these checks in either terminal. All Python examples below work in both.
+4. Run these checks in either terminal. All Python examples below work in both.
 
 ```console
 python --version
@@ -123,6 +122,10 @@ or `--restore-all` to restore all missing apps. If a new `out\edited.bin`
 was created, use the same write command above. See [restore details](docs/DUMPING.md#5-optional-restore-hidden-apps).
 
 ## Development
+
+**Next features:**
+ - Better designed Interface to facilitate usage
+ - Better file management
 
 See [AGENTS.md](AGENTS.md) for the code layout and tests. The workflow
 draws on [nokia105-emu's dumping guide](https://github.com/rohit746/nokia105-emu/blob/main/docs/DUMPING.md).
