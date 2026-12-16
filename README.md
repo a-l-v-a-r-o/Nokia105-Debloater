@@ -175,6 +175,13 @@ or `--restore-all` to recover all missing apps. If no apps can be restored,
 no new output is created. [Check the result](#check-the-result) before using
 the [same write command](#write-the-menu-to-the-phone).
 
+## Next features
+
+- [ ] Let users select apps by name in an interactive checklist.
+- [ ] Preview the final menu order before saving an edit.
+- [ ] List archived backups by date and show which apps were visible in each one.
+- [ ] Warn users if their original backup has changed since it was saved.
+
 ## Development
 
 The original prototype was tested on one physical TA-1684. The standalone
@@ -189,8 +196,7 @@ python -m unittest discover -s tests -v
 ```
 
 See [AGENTS.md](AGENTS.md) for the code layout and firmware validation
-rules. Planned improvements include a simpler app picker and easier backup
-management.
+rules.
 
 ## Legal
 
