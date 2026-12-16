@@ -30,19 +30,18 @@
 ```
 # Nokia 105 Debloater
 
-Hide preinstalled apps from the **Nokia 105 (2024)** menu. You can keep
-Snake, hide the other six games, or choose individual apps by name. The
-editor keeps the remaining apps in their original order. Hidden apps stay
+Hide preinstalled apps from the **Nokia 105 (2024)** menu. You can choose individual
+apps to hide, even the annoying games you have to pay for. 
+The editor keeps the remaining apps in their original order. Hidden apps stay
 installed, so hiding them does not free up storage.
 
-**Supported device** · TA-1684 · firmware `21.04.17.00` · 4 MiB flash dump
+**Tested device** · TA-1684 · firmware `21.04.17.00` · 4 MiB flash dump
 
 [Get started](#getting-started) · [Edit the menu](#choose-apps-and-save-the-edited-firmware) · [USB guide](docs/DUMPING.md) · [Restore apps](#optional-restore-hidden-apps)
 
 > [!IMPORTANT]
-> Check the model under the battery. Other Nokia 105 variants are unsupported.
+> Check the model under the battery. Other Nokia 105 variants are untested.
 > No firmware is included. Use your own phone's dump and keep it private.
-> It may contain contacts, messages and device identifiers.
 
 ## Getting started
 
@@ -90,7 +89,7 @@ List the menu in the order stored on your phone:
 python .\debloat.py .\backups\current.bin --list
 ```
 
-Use the **ID beside the app name**. For example, in this excerpt from a
+Use the **ID beside the app name**. For example, in this example from a
 TA-1684 dump, Snake comes before Settings even though its ID is higher.
 
 ```text
@@ -105,8 +104,8 @@ ID  Application
 29  Arrow Master
 34  Crossy Road
 31  Football Cup
-10  [Unknown, kept]
-11  [Unknown, kept]
+10  [Unknown]
+11  [Unknown]
 ```
 
 ### Pick apps interactively
@@ -121,11 +120,11 @@ press Enter to cancel. The editor preserves unidentified entries and
 requires at least one recognized app to remain visible.
 
 <details>
-<summary>Example for scripts and agents · Hide six games and keep Snake</summary>
+<summary>Example for scripts and agents · Hide the six unwanted games.</summary>
 
 Use this command **instead of** the interactive edit. It saves immediately.
 First check that IDs 29–34 appear in your list and match the games you
-want to hide. Snake is ID 28.
+want to hide.
 
 ```console
 python .\debloat.py .\backups\current.bin --hide 29,30,31,32,33,34
@@ -142,8 +141,7 @@ image at **`out\edited.bin`**. Compare its menu with the first listing:
 python .\debloat.py .\out\edited.bin --list
 ```
 
-Only the selected apps should be missing. If you cancel or the edit fails,
-an older `edited.bin` may still be present. Check that the editor reported
+Only the selected apps should be missing. Check that the editor reported
 `File saved and verified.` before using the output.
 
 ## Write the menu to the phone
@@ -190,7 +188,7 @@ For another edit, start with a fresh dump.
 
 Use a fresh dump of the phone with the shortened menu and the original
 backup from the same phone. The original menu must have **more entries**
-and be compatible with the current one.
+to the list and be compatible with the current one.
 
 ```console
 python .\debloat.py .\backups\current.bin --original .\backups\original.bin
@@ -214,8 +212,7 @@ the [same write command](#write-the-menu-to-the-phone).
 
 ## Development
 
-The original prototype was tested on one physical TA-1684. The standalone
-writer and restoration workflow have been tested with simulated hardware.
+The original prototype was tested on one physical TA-1684.
 The USB guide draws on [nokia105-emu](https://github.com/rohit746/nokia105-emu/blob/main/docs/DUMPING.md),
 which targets the TA-1423.
 
