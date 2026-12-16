@@ -1,25 +1,46 @@
 # Dumping and writing firmware
 
 > [!WARNING]
-> **Hold the asterisk key (`*`) until the firmware transfer starts.**
-> For both reading and writing, press and hold `*` before connecting the
-> powered-off phone to USB. Keep holding it even after Windows detects the
-> phone. Release it only when the tool starts transferring data.
+> **Hold the asterisk key (`*`) until data transfer starts.** Press it before
+> plugging in the powered-off phone. Keep holding it after Windows detects
+> the device. For `flash.py`, release it when you see `Reading the full flash twice.`
 
-For **Nokia 105 TA-1684, firmware 21.04.17.00**, on 64-bit Windows.
-Check the model under the battery. Start in the [project folder](../README.md#getting-started)
-with CMD or PowerShell. Use a charged battery and a USB data cable.
+**Nokia 105 (2024) · TA-1684 · firmware `21.04.17.00` · 64-bit Windows**
 
-The [nokia105-emu guide](https://github.com/rohit746/nokia105-emu/blob/main/docs/DUMPING.md)
-describes the TA-1423. We use the same flash read command. The menu editor
-only needs the 4 MiB flash image, so you can skip the boot ROM and unpacking.
+[Setup](#1-install-the-dumper) · [Read](#3-read-the-flash) · [Write](#4-write-the-menu-and-verify-it) · [Restore](#5-optional-restore-hidden-apps) · [Troubleshooting](#troubleshooting)
+
+Check the model under the battery. Use a charged battery, a USB data cable
+and a separate [project folder](../README.md#getting-started) for each phone.
+Keep dumps private. They can contain messages, contacts and device identifiers.
+
+| What you want to do | Where to start |
+| --- | --- |
+| Connect this phone for the first time | Install the tools and driver in steps 1 and 2. |
+| Read the phone again | Start at [step 3](#3-read-the-flash). |
+| Edit an existing 4 MiB dump offline | [Choose apps in the editor](../README.md#choose-apps-and-save-the-edited-firmware). |
+| Write a new edit from a fresh dump | Start at [step 4](#4-write-the-menu-and-verify-it). |
 
 ## 1. Install the dumper
 
-From [Spreadtrum Flash 1.20260403](https://github.com/ilyakurdyukov/spreadtrum_flash/releases/tag/1.20260403),
-download **spd_dump64.zip** and **nor_fdl1.bin** from the same release.
-Extract the ZIP into `tools` and place the loader there too. No installer
-is needed. Check that the files are directly inside `tools`:
+Download **spd_dump64.zip** and **nor_fdl1.bin** from
+[Spreadtrum Flash 1.20260403](https://github.com/ilyakurdyukov/spreadtrum_flash/releases/tag/1.20260403).
+Extract the ZIP into `tools` and place the NOR loader beside the executable.
+Use the SC6531E loader. The T117 release is for a different chipset.
+
+Check the folder layout before connecting the phone.
+
+```text
+tools/
+├── spd_dump.exe
+├── libusb-1.0.dll
+└── nor_fdl1.bin
+```
+
+<details>
+<summary>Check the three files from your terminal</summary>
+
+Run the command for your shell in the folder containing `debloat.py`.
+If a file is missing, check whether the ZIP created a nested directory.
 
 **CMD**
 
@@ -33,46 +54,47 @@ dir .\tools\spd_dump.exe .\tools\libusb-1.0.dll .\tools\nor_fdl1.bin
 Get-Item .\tools\spd_dump.exe, .\tools\libusb-1.0.dll, .\tools\nor_fdl1.bin
 ```
 
-If any file is missing, check for a nested folder. Use the NOR loader for
-SC6531E. The T117 loader is for a different chipset.
+</details>
 
 ## 2. Install WinUSB with Zadig
 
-1. Charge the phone, switch it off and unplug it. Use a USB **data** cable.
-   Disconnect other Spreadtrum devices.
-2. Download [Zadig](https://zadig.akeo.ie/), run it as administrator and
-   select **Options → List All Devices**.
-3. Remove the battery for ten seconds, put it back and leave the phone off.
-   Hold the **asterisk (\*)** key while plugging the phone into the PC.
-   Keep holding it until the boot device appears.
-4. In Zadig, check that the USB ID is **1782:4D00**. If it disappears,
-   repeat step 3. Stop if the ID differs. Replacing another device's
-   driver can disable it.
-5. Select **WinUSB** as the target driver and click **Install Driver** or
-   **Replace Driver**. Skip this if WinUSB is already active. After
-   installation, unplug the phone and close Zadig.
+Skip this step if WinUSB is already active for USB ID `1782:4D00`.
+
+1. Disconnect other Spreadtrum devices. Switch off the Nokia, unplug it,
+   remove the battery for ten seconds and put it back. Leave the phone off.
+2. Run [Zadig](https://zadig.akeo.ie/) as administrator. Select
+   **Options → List All Devices**.
+3. Hold `*` and plug the phone into the PC. For this driver setup only,
+   release the key when the boot device appears. If it disappears, repeat
+   the battery and connection steps.
+4. Check the USB ID before selecting **WinUSB**. Click **Install Driver**
+   or **Replace Driver**. Once installation finishes, unplug the phone
+   and close Zadig.
+
+> [!CAUTION]
+> Proceed only if Zadig shows **1782:4D00**. Replacing the driver for a
+> different device can disable that device.
 
 ## 3. Read the flash
 
-**Starting from CMD?** Run this once in your project folder to open Windows
-PowerShell in the same window and directory. The dump and fallback commands use PowerShell
-for file checks and error handling. Skip this if you already see a `PS` prompt.
+The following PowerShell block saves the phone's 4 MiB flash to
+**`backups\current.bin`**. The editor needs only this file. You can skip the
+boot ROM and unpacking steps in the [nokia105-emu guide](https://github.com/rohit746/nokia105-emu/blob/main/docs/DUMPING.md),
+which targets the TA-1423.
+
+**Using CMD?** Run this once to start PowerShell in the same folder.
+Skip it if you already see a `PS` prompt. Type `exit` afterwards to return to CMD.
 
 ```bat
 powershell.exe -NoProfile
 ```
 
-Stay in PowerShell through step 4. Type `exit` afterwards to return to CMD.
-You can run the Python editor in either shell.
-
-Start with the phone unplugged. Run the block first, then connect while
-holding **\*** as above.
-Release the key when the transfer starts. Wait for the command to finish.
-
-The block reads into a temporary file first. Once the dumper succeeds and
-the file is exactly 4 MiB, the previous `backups\current.bin` is archived
-as `backups\previous-edited-HHmmss-DDMMYYYY.bin`. The new dump takes its
-place. A failed or incomplete read leaves the existing dump untouched.
+1. Start with the phone off and disconnected. Remove the battery for ten
+   seconds and reinsert it. Leave the phone off.
+2. Paste the entire block below into PowerShell and run it.
+3. When the dumper is waiting, hold `*` and plug in the USB cable.
+   Release the key once the transfer starts.
+4. Wait for the SHA-256 hash and the PowerShell prompt before unplugging.
 
 ```powershell
 & {
@@ -96,28 +118,42 @@ place. A failed or incomplete read leaves the existing dump untouched.
 }
 ```
 
-If you see `ver expected`, unplug, reseat the battery and repeat the boot
-sequence. Check WinUSB and the cable. Keep incomplete files separate.
+### Check the dump and edit the menu
 
-Disconnect and keep the phone off. Leave `backups\current.bin` in place.
-[Choose the apps to hide](../README.md#choose-apps-and-save-the-edited-firmware).
-The editor saves `out\edited.bin` by default for this input path.
-When you save another edit, the previous image is archived automatically
-as `out\previous-edited-YYYYMMDD-HHMMSS-ffffff.bin`. Use the new
-`out\edited.bin` for step 4.
+The block checks the exit code and requires exactly **4,194,304 bytes**.
+After a successful read, any previous `current.bin` becomes
+`backups\previous-edited-HHmmss-DDMMYYYY.bin`. An incomplete read leaves
+the previous dump in place. Never use a `.partial` file.
+
+Keep the phone off. Save a private copy of the first unmodified dump.
+Run these commands one at a time to inspect the menu, choose the apps
+to hide and check the new image:
+
+```console
+python .\debloat.py .\backups\current.bin --list
+python .\debloat.py .\backups\current.bin
+python .\debloat.py .\out\edited.bin --list
+```
+
+Check that the editor reported `File saved and verified.` and only the
+selected apps disappeared. A cancelled edit can leave an older
+`out\edited.bin` in place. See [the editor walkthrough](../README.md#choose-apps-and-save-the-edited-firmware)
+for examples and [backup locations](../README.md#where-your-files-go).
 
 ## 4. Write the menu and verify it
 
-**Writing the wrong data or interrupting power can prevent booting.**
-Only use the same phone, with a fresh backup and the file just created by
-the editor. If the phone has booted since the dump, start over with a new
-dump. Agents need the owner's explicit permission before writing.
+> [!WARNING]
+> A wrong image or an interrupted write can prevent the phone from booting.
+> Use the same phone, its fresh dump and the edit made from that dump.
+> If the phone has booted since the read, repeat step 3 and regenerate the
+> edit. Agents need the owner's explicit permission before writing.
 
 ### Install the writer dependencies once
 
-Use 64-bit Python on Windows. Keep WinUSB from step 2 and the loader
-and DLL from step 1. In PowerShell, install PyUSB and download the
-[protocol module used by the prototype](https://github.com/mabuie-test/spd_dump_gui/blob/5bcab63d1d3292ec831646941a5b903c04a77286/spd_protocol.py).
+Use 64-bit Python 3.11 or later. Keep the loader and DLL from step 1.
+Run this in PowerShell to install PyUSB and download the
+[pinned protocol module](https://github.com/mabuie-test/spd_dump_gui/blob/5bcab63d1d3292ec831646941a5b903c04a77286/spd_protocol.py)
+into `tools`. The writer checks the SHA-256 hashes of the module, DLL and loader.
 
 ```powershell
 python -m pip install pyusb==1.3.1
@@ -126,65 +162,96 @@ if (!(Test-Path .\tools\spd_protocol.py)) {
 }
 ```
 
-The writer verifies all three files in `tools` against their expected
-SHA-256 hashes. If a check fails, verify the versions and paths above.
-
-### Apply the edit with flash.py
+### Apply the edit
 
 1. Unplug the powered-off phone, remove the battery for ten seconds and
-   reinsert it. Leave the phone off.
-2. Run the command below in CMD or PowerShell. Review the apps to hide and restore.
-   Type `WRITE` and press Enter to confirm. Any other response cancels.
-3. When prompted, hold `*` and plug in the phone within 60 seconds.
-   Release the key once the full flash reads start.
-4. Keep the cable connected until the program exits.
+   reinsert it. Leave the phone off and disconnected.
+2. Run the command below in CMD or PowerShell. The **first** file is the
+   current phone dump. The **second** is the edited image.
 
 ```console
 python .\flash.py .\backups\current.bin .\out\edited.bin
 ```
 
-The writer checks the chip ID and reads the phone twice. If both reads
-already match the edited image, it skips writing. Otherwise both must match
-the fresh current dump. The writer verifies each changed 4 KiB menu sector
-immediately after writing, then compares all 4 MiB in memory.
+3. Review the app names. Type `WRITE` and press Enter to confirm.
+   Any other response cancels before USB access.
+4. When prompted, hold `*` and connect the phone within 60 seconds.
+   Release the key when the full flash reads start.
+5. Keep the cable connected until the program exits.
 
-After a verified write, `flash.py` automatically renames `backups\current.bin`
-to `backups\original.bin`. If the original already exists, it keeps it and
-uses a dated `previous-*.bin` for the latest backup. Cancelled, failed or
-skipped writes leave the dump in place. If only the rename fails, keep
-the dump and resolve the file error without repeating the phone write.
+### Confirm the result
 
-After successful verification, unplug the phone, reseat the battery and
-check the menu. The original transfer routine worked on one physical
-TA-1684. This standalone adaptation has been tested with simulated USB.
+The writer checks the chip ID and reads the phone twice. Both reads must
+match the fresh dump before writing. It verifies each changed 4 KiB menu
+sector immediately, then compares the full image in memory.
 
-### Optional fallback if flash.py cannot connect (use at your own risk)
+| Terminal message | What to do |
+| --- | --- |
+| `Verified all 4 MiB against the expected image.` | Wait for the backup path and program exit. Unplug, reseat the battery and check the menu. |
+| `Already at the requested menu. No sectors written.` | The phone already matches the edit. The dump stays in place. |
+| `Phone write verified. Backup archival failed` | The phone write succeeded. Preserve `current.bin` and resolve the local file error without flashing again. |
 
-> [!WARNING]
-> Only consider this alternative if the main method failed **before any
-> write**. Never use it to bypass a failed image, chip or device comparison.
-> If a write started or verification failed, stop and preserve the original
-> backup and terminal output. The command below skips the two live backup
-> comparisons and verifies the full image only after writing.
+After the first verified write, `backups\current.bin` becomes
+`backups\original.bin`. Keep that file. Later writes preserve it and archive
+the latest dump as `backups\previous-*.bin`. Skipped, cancelled or failed
+writes leave the dump in place.
 
-The [spd_dump command implementation](https://github.com/ilyakurdyukov/spreadtrum_flash/blob/master/spd_dump.c)
-takes a destination address, source file offset, length and filename for
-`write_data`. The two writes below cover the active and default menu sectors
-(4 KiB each). The original hardware test verified these sectors using a
-Python prototype. The exact command below was not part of that test.
+The original prototype was tested on one physical TA-1684. The standalone
+writer and restore workflow have been tested with simulated hardware.
 
-**Enter download mode again for the write.** The TA-1684 uses the same
-asterisk key (`*`) for reading and writing. Do not run this on another model.
+## 5. Optional: restore hidden apps
 
-1. With the phone off and unplugged, remove the battery for 10 seconds.
-   Reinsert it without turning the phone on.
-2. Run the entire PowerShell block below with the phone still disconnected.
-   Review both menus. Type `WRITE` and press Enter to confirm.
-3. When `spd_dump` starts waiting, hold `*` and plug the phone into the PC.
-   The download-mode USB ID is `1782:4D00`. If WinUSB is already installed
-   for that ID, you can reuse it.
-4. Release `*` when the transfer starts. Keep the cable connected through
-   both sector writes and the full readback. Wait for the command to finish.
+Read the phone again using step 3. Use the fresh dump of the shortened
+menu and the unmodified backup from the same phone. The original menu
+must be longer and compatible. For example, 19 original entries and
+13 current entries leave six apps available to restore.
+
+[Choose individual apps](../README.md#optional-restore-hidden-apps) or
+restore all missing apps with this command, which saves immediately:
+
+```console
+python .\debloat.py .\backups\current.bin --original .\backups\original.bin --restore-all
+```
+
+For individual IDs, replace `--restore-all` with `--show 29,30` if those
+apps are missing. If no file was created, stop. Otherwise, check the new
+menu and follow [step 4](#4-write-the-menu-and-verify-it).
+
+## Troubleshooting
+
+| Symptom | Next step |
+| --- | --- |
+| No phone detected or `ver expected` before transfer | Check the data cable and WinUSB. Reseat the battery, start the command first and hold `*` through connection. |
+| Incomplete dump | Keep the old dump. Repeat step 3 and wait for the full read to finish. |
+| Unexpected loader, DLL or module | Check the versions and paths in steps 1 and 4. |
+| Phone differs from the current dump | Take a fresh dump and regenerate the edit. |
+| Unexpected chip ID, inconsistent reads or failed verification | Stop. Preserve the files and terminal output. Never force a write or erase the flash. |
+
+## Optional fallback if flash.py cannot connect
+
+> [!CAUTION]
+> **Use at your own risk.** Only consider this if the primary method
+> failed before any write. Never bypass a failed image, chip or device
+> comparison. This alternative skips the two live backup comparisons and
+> verifies the full image only after writing. The exact command has not
+> been tested on hardware.
+
+<details>
+<summary>Show the direct spd_dump procedure for the TA-1684</summary>
+
+The [spd_dump implementation](https://github.com/ilyakurdyukov/spreadtrum_flash/blob/master/spd_dump.c)
+takes a destination address, source offset, length and filename for
+`write_data`. The block writes the active and default menu sectors
+(4 KiB each), then saves a full readback to `out\readback.bin`.
+
+1. Move any previous readback aside. Unplug the powered-off phone,
+   remove the battery for ten seconds and reinsert it. Leave the phone off.
+2. Run the entire PowerShell block with the phone disconnected. Review
+   both menus. Type `WRITE` to confirm.
+3. When the dumper starts waiting, hold `*` and plug in the phone.
+   Release the key when the transfer starts.
+4. Keep the cable connected through both writes and the full readback.
+   Wait for the PowerShell prompt.
 
 ```powershell
 & {
@@ -216,24 +283,8 @@ asterisk key (`*`) for reading and writing. Do not run this on another model.
 }
 ```
 
-After successful verification, unplug, reseat the battery and check the menu
-on the phone. If a write fails, preserve the original, readback and terminal
-output. Do not retry blindly or erase the flash.
+After successful verification, unplug, reseat the battery and check the
+menu. If a write fails, preserve the original, readback and terminal output.
+Do not retry blindly or erase the flash.
 
-## 5. Optional: restore hidden apps
-
-Here `current.bin` is a fresh dump of the **already edited phone**.
-`original.bin` is the backup from before you hid any apps. For example,
-19 original entries and 13 current entries give you 6 apps to restore.
-The editor compares visible menu counts. It only offers missing apps
-when the original list is longer and the menu records match the expected
-edit. If the original is shorter or equal, `--restore-all` writes nothing.
-
-```console
-python .\debloat.py .\backups\current.bin --original .\backups\original.bin --restore-all
-```
-
-For individual apps, replace `--restore-all` with `--show 29,30` using
-the missing IDs you want. Check the newly generated `out\edited.bin`
-and follow step 4. Never flash an old output after a skipped restoration.
-Restoration has been tested with simulated hardware only.
+</details>
