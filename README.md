@@ -28,7 +28,7 @@
  --------------------------------------------------------------------
  > Take control of your Nokia._
 ```
-# Nokia105-Debloater
+# Nokia 105 Debloater
 
 Hide preinstalled apps from the **Nokia 105 (2024)** menu. You can keep
 Snake, hide the other six games, or choose individual apps by name. The
